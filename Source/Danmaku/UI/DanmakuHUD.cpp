@@ -1,9 +1,12 @@
 #include "UI/DanmakuHUD.h"
 
 #include "Boss/DanmakuBoss.h"
+#include "CanvasItem.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
+#include "Engine/Texture2D.h"
 #include "Kismet/GameplayStatics.h"
+#include "Player/DanmakuCharacter.h"
 
 void ADanmakuHUD::DrawHUD()
 {
@@ -14,6 +17,12 @@ void ADanmakuHUD::DrawHUD()
 		return;
 	}
 
+	DrawBossHP();
+	DrawPlayerStatus();
+}
+
+void ADanmakuHUD::DrawBossHP()
+{
 	ADanmakuBoss* Boss = Cast<ADanmakuBoss>(UGameplayStatics::GetActorOfClass(this, ADanmakuBoss::StaticClass()));
 	if (!Boss)
 	{
@@ -26,7 +35,6 @@ void ADanmakuHUD::DrawHUD()
 	const float BarY = 48.0f;
 	const float Percent = Boss->GetHPPercent();
 
-	// 枠・背景・ゲージ
 	DrawRect(FLinearColor(0.0f, 0.0f, 0.0f, 0.75f), BarX - 4.0f, BarY - 4.0f, BarWidth + 8.0f, BarHeight + 8.0f);
 	DrawRect(FLinearColor(0.12f, 0.12f, 0.12f, 1.0f), BarX, BarY, BarWidth, BarHeight);
 	if (Percent > 0.0f)
@@ -34,7 +42,6 @@ void ADanmakuHUD::DrawHUD()
 		DrawRect(BarColor, BarX, BarY, BarWidth * Percent, BarHeight);
 	}
 
-	// テキスト
 	const FString HPText = FString::Printf(TEXT("BOSS  %.0f / %.0f"), Boss->GetCurrentHP(), Boss->GetMaxHP());
 	DrawText(HPText, FLinearColor::White, BarX, BarY - 26.0f, GEngine ? GEngine->GetMediumFont() : nullptr, 1.2f, false);
 
@@ -43,4 +50,133 @@ void ADanmakuHUD::DrawHUD()
 		DrawText(TEXT("BOSS DEFEATED"), FLinearColor::Yellow, BarX + BarWidth * 0.5f - 70.0f, BarY + BarHeight + 8.0f,
 			GEngine ? GEngine->GetMediumFont() : nullptr, 1.2f, false);
 	}
+}
+
+void ADanmakuHUD::DrawPlayerStatus()
+{
+	ADanmakuCharacter* Player = Cast<ADanmakuCharacter>(UGameplayStatics::GetPlayerCharacter(this, 0));
+	if (!Player)
+	{
+		return;
+	}
+
+	const float Margin = 36.0f;
+	const float BarWidth = 320.0f;
+	const float BarHeight = 22.0f;
+	const float BarX = Margin;
+	const float BarY = Canvas->SizeY - Margin - BarHeight;
+
+	const float HPRatio = Player->MaxHP > 0.0f ? FMath::Clamp(Player->CurrentHP / Player->MaxHP, 0.0f, 1.0f) : 0.0f;
+	const FLinearColor HPColor = HPRatio > 0.5f
+		? FLinearColor(0.1f, 0.9f, 0.2f)
+		: (HPRatio > 0.25f ? FLinearColor(1.0f, 0.8f, 0.05f) : FLinearColor(0.9f, 0.1f, 0.1f));
+
+	// HPバー
+	DrawRect(FLinearColor(0.0f, 0.0f, 0.0f, 0.75f), BarX - 3.0f, BarY - 3.0f, BarWidth + 6.0f, BarHeight + 6.0f);
+	DrawRect(FLinearColor(0.12f, 0.12f, 0.12f, 1.0f), BarX, BarY, BarWidth, BarHeight);
+	if (HPRatio > 0.0f)
+	{
+		DrawRect(HPColor, BarX, BarY, BarWidth * HPRatio, BarHeight);
+	}
+	DrawText(FString::Printf(TEXT("HP  %.0f / %.0f"), Player->CurrentHP, Player->MaxHP),
+		FLinearColor::White, BarX, BarY - 24.0f, GEngine ? GEngine->GetMediumFont() : nullptr, 1.1f, false);
+
+	// ボムゲージ（HPバーの上に球体で表示）
+	const float SphereRadius = 34.0f;
+	const float SphereCenterX = BarX + SphereRadius;
+	const float SphereCenterY = BarY - 30.0f - SphereRadius;
+
+	const float Remaining = Player->GetBombCooldownRemaining();
+	const float Readiness = Player->BombCooldown > 0.0f
+		? 1.0f - FMath::Clamp(Remaining / Player->BombCooldown, 0.0f, 1.0f)
+		: 1.0f;
+
+	FLinearColor BombColor;
+	if (Player->bBombActive)
+	{
+		BombColor = FLinearColor(0.2f, 0.9f, 1.0f);
+	}
+	else if (Remaining <= 0.0f)
+	{
+		BombColor = FLinearColor(0.1f, 1.0f, 0.4f);
+	}
+	else
+	{
+		const FLinearColor Red(0.9f, 0.05f, 0.05f);
+		const FLinearColor Yellow(1.0f, 0.8f, 0.05f);
+		const FLinearColor Green(0.1f, 1.0f, 0.4f);
+		BombColor = Readiness < 0.5f
+			? FMath::Lerp(Red, Yellow, Readiness * 2.0f)
+			: FMath::Lerp(Yellow, Green, (Readiness - 0.5f) * 2.0f);
+	}
+
+	// 外側のグロー → 球体 → ハイライト
+	DrawCircle(SphereCenterX, SphereCenterY, SphereRadius + 6.0f, FLinearColor(BombColor.R, BombColor.G, BombColor.B, 0.25f));
+	DrawCircle(SphereCenterX, SphereCenterY, SphereRadius, BombColor);
+	DrawCircle(SphereCenterX - SphereRadius * 0.3f, SphereCenterY - SphereRadius * 0.3f, SphereRadius * 0.35f, FLinearColor(1.0f, 1.0f, 1.0f, 0.35f));
+
+	const FString BombText = Player->bBombActive
+		? TEXT("BOMB!")
+		: (Remaining <= 0.0f ? TEXT("BOMB READY") : FString::Printf(TEXT("BOMB  %.1fs"), Remaining));
+	DrawText(BombText, FLinearColor::White, SphereCenterX + SphereRadius + 12.0f, SphereCenterY - 8.0f,
+		GEngine ? GEngine->GetMediumFont() : nullptr, 1.0f, false);
+}
+
+UTexture2D* ADanmakuHUD::GetCircleTexture()
+{
+	if (CircleTexture)
+	{
+		return CircleTexture;
+	}
+
+	const int32 Size = 64;
+	UTexture2D* Texture = UTexture2D::CreateTransient(Size, Size, PF_B8G8R8A8);
+	if (!Texture)
+	{
+		return nullptr;
+	}
+
+	Texture->SRGB = true;
+	Texture->Filter = TF_Bilinear;
+
+	FTexture2DMipMap& Mip = Texture->GetPlatformData()->Mips[0];
+	void* Data = Mip.BulkData.Lock(LOCK_READ_WRITE);
+	FColor* Pixels = static_cast<FColor*>(Data);
+
+	const float Center = (Size - 1) * 0.5f;
+	const float Radius = Size * 0.5f - 1.0f;
+	for (int32 Y = 0; Y < Size; ++Y)
+	{
+		for (int32 X = 0; X < Size; ++X)
+		{
+			const float DeltaX = X - Center;
+			const float DeltaY = Y - Center;
+			const float Distance = FMath::Sqrt(DeltaX * DeltaX + DeltaY * DeltaY);
+			const float Alpha = FMath::Clamp(Radius - Distance, 0.0f, 1.0f);
+			Pixels[Y * Size + X] = FColor(255, 255, 255, static_cast<uint8>(Alpha * 255.0f));
+		}
+	}
+
+	Mip.BulkData.Unlock();
+	Texture->UpdateResource();
+
+	CircleTexture = Texture;
+	return Texture;
+}
+
+void ADanmakuHUD::DrawCircle(float CenterX, float CenterY, float Radius, FLinearColor Color)
+{
+	UTexture2D* Texture = GetCircleTexture();
+	if (!Texture || !Canvas)
+	{
+		return;
+	}
+
+	FCanvasTileItem TileItem(
+		FVector2D(CenterX - Radius, CenterY - Radius),
+		Texture->GetResource(),
+		FVector2D(Radius * 2.0f, Radius * 2.0f),
+		Color);
+	TileItem.BlendMode = SE_BLEND_Translucent;
+	Canvas->DrawItem(TileItem);
 }

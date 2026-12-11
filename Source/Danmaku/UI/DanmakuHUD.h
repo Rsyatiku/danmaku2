@@ -4,8 +4,10 @@
 #include "GameFramework/HUD.h"
 #include "DanmakuHUD.generated.h"
 
+class UTexture2D;
+
 /**
- * ボスのHPゲージを画面に表示するHUD。
+ * ボスHPゲージ（上部）と、プレイヤーのHPバー・ボムゲージ（左下）を表示するHUD。
  */
 UCLASS()
 class DANMAKU_API ADanmakuHUD : public AHUD
@@ -20,4 +22,15 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|HUD")
 	float BarWidthRatio = 0.6f;
+
+protected:
+	void DrawBossHP();
+	void DrawPlayerStatus();
+
+	/** 円形ゲージ用の白い円テクスチャを取得（初回生成してキャッシュ）。 */
+	UTexture2D* GetCircleTexture();
+	void DrawCircle(float CenterX, float CenterY, float Radius, FLinearColor Color);
+
+	UPROPERTY()
+	TObjectPtr<UTexture2D> CircleTexture;
 };
