@@ -1,0 +1,39 @@
+# Unreal Engine プロジェクト共通設定
+
+# テキスト/バイナリは自動判定
+* text=auto
+
+# バイナリ資産（diff / merge 不可）
+*.uasset binary
+*.umap binary
+*.uexp binary
+*.ubulk binary
+*.upk binary
+*.udk binary
+*.pak binary
+*.sig binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.tga binary
+*.bmp binary
+*.wav binary
+*.mp3 binary
+*.ogg binary
+*.fbx binary
+*.abc binary
+*.dll binary
+*.exe binary
+*.lib binary
+*.pdb binary
+
+# ソース/設定はテキスト
+*.h text
+*.cpp text
+*.cs text
+*.ini text eol=crlf
+*.uproject text eol=crlf
+*.json text
+*.md text
+*.gitignore text
+*.gitattributes text
