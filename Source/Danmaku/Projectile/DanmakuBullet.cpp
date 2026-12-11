@@ -1,0 +1,88 @@
+#include "Projectile/DanmakuBullet.h"
+
+#include "Components/SphereComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "GameFramework/DamageType.h"
+#include "GameFramework/ProjectileMovementComponent.h"
+#include "Kismet/GameplayStatics.h"
+#include "Player/DanmakuCharacter.h"
+#include "UObject/ConstructorHelpers.h"
+
+ADanmakuBullet::ADanmakuBullet()
+{
+	PrimaryActorTick.bCanEverTick = false;
+
+	Collision = CreateDefaultSubobject<USphereComponent>(TEXT("Collision"));
+	Collision->InitSphereRadius(12.0f);
+	Collision->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+	Collision->SetCollisionObjectType(ECC_WorldDynamic);
+	Collision->SetCollisionResponseToAllChannels(ECR_Ignore);
+	Collision->SetCollisionResponseToChannel(ECC_Pawn, ECR_Overlap);
+	Collision->SetGenerateOverlapEvents(true);
+	RootComponent = Collision;
+	Collision->OnComponentBeginOverlap.AddDynamic(this, &ADanmakuBullet::OnSphereOverlap);
+
+	BulletMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("BulletMesh"));
+	BulletMesh->SetupAttachment(Collision);
+	BulletMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	BulletMesh->SetGenerateOverlapEvents(false);
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> SphereMesh(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+	if (SphereMesh.Succeeded())
+	{
+		BulletMesh->SetStaticMesh(SphereMesh.Object);
+		BulletMesh->SetRelativeScale3D(FVector(0.2f));
+	}
+
+	ProjectileMovement = CreateDefaultSubobject<UProjectileMovementComponent>(TEXT("ProjectileMovement"));
+	ProjectileMovement->UpdatedComponent = Collision;
+	ProjectileMovement->InitialSpeed = Speed;
+	ProjectileMovement->MaxSpeed = Speed;
+	ProjectileMovement->ProjectileGravityScale = 0.0f;
+	ProjectileMovement->bRotationFollowsVelocity = true;
+
+	InitialLifeSpan = LifeSeconds;
+}
+
+void ADanmakuBullet::BeginPlay()
+{
+	Super::BeginPlay();
+
+	if (ProjectileMovement)
+	{
+		ProjectileMovement->InitialSpeed = Speed;
+		ProjectileMovement->MaxSpeed = Speed;
+		ProjectileMovement->Velocity = MoveDirection.GetSafeNormal() * Speed;
+	}
+	SetLifeSpan(LifeSeconds);
+}
+
+void ADanmakuBullet::InitBullet(const FVector& InDirection, float InSpeed, float InDamage, AActor* InOwner)
+{
+	MoveDirection = InDirection.GetSafeNormal();
+	Speed = InSpeed;
+	Damage = InDamage;
+	SetOwner(InOwner);
+
+	if (ProjectileMovement)
+	{
+		ProjectileMovement->InitialSpeed = Speed;
+		ProjectileMovement->MaxSpeed = Speed;
+		ProjectileMovement->Velocity = MoveDirection * Speed;
+	}
+	SetLifeSpan(LifeSeconds);
+}
+
+void ADanmakuBullet::OnSphereOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor, UPrimitiveComponent* OtherComp,
+	int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult)
+{
+	if (!OtherActor || OtherActor == this || OtherActor == GetOwner())
+	{
+		return;
+	}
+
+	if (ADanmakuCharacter* Player = Cast<ADanmakuCharacter>(OtherActor))
+	{
+		UGameplayStatics::ApplyDamage(Player, Damage, nullptr, this, UDamageType::StaticClass());
+		Destroy();
+	}
+}

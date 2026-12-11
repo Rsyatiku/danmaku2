@@ -1,0 +1,54 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "DanmakuBullet.generated.h"
+
+class UProjectileMovementComponent;
+class USphereComponent;
+class UStaticMeshComponent;
+
+/**
+ * 共通の弾Actor（プレイヤー弾/敵弾の基底）。
+ * 発射方向・弾速・ダメージ・寿命を持ち、プレイヤーに当たるとダメージを与えて消える。
+ */
+UCLASS(Blueprintable)
+class DANMAKU_API ADanmakuBullet : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	ADanmakuBullet();
+
+	/** 発射方向/弾速/ダメージ/発射元を設定する。SpawnActor 後に呼ぶ。 */
+	UFUNCTION(BlueprintCallable, Category = "Danmaku|Bullet")
+	void InitBullet(const FVector& InDirection, float InSpeed, float InDamage, AActor* InOwner);
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Bullet")
+	float Speed = 800.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Bullet")
+	float Damage = 10.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Bullet")
+	float LifeSeconds = 8.0f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Danmaku|Bullet")
+	FVector MoveDirection = FVector::ForwardVector;
+
+protected:
+	virtual void BeginPlay() override;
+
+	UFUNCTION()
+	void OnSphereOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor, UPrimitiveComponent* OtherComp,
+		int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult);
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Danmaku|Bullet")
+	TObjectPtr<USphereComponent> Collision;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Danmaku|Bullet")
+	TObjectPtr<UStaticMeshComponent> BulletMesh;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Danmaku|Bullet")
+	TObjectPtr<UProjectileMovementComponent> ProjectileMovement;
+};

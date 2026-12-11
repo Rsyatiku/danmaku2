@@ -57,6 +57,27 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Movement")
 	float JumpVelocity = 600.0f;
 
+	// ==== HP / ダメージ ====
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Health")
+	float MaxHP = 100.0f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Danmaku|Health")
+	float CurrentHP = 100.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Health")
+	float InvincibleTime = 1.0f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Danmaku|Health")
+	bool bInvincible = false;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Danmaku|Health")
+	bool bDead = false;
+
+	virtual float TakeDamage(float DamageAmount, struct FDamageEvent const& DamageEvent, class AController* EventInstigator, AActor* DamageCauser) override;
+
+	UFUNCTION(BlueprintCallable, Category = "Danmaku|Health")
+	void ResetInvincibility();
+
 	/** 現在の速度フラグに基づいて MaxWalkSpeed を更新する（Ctrl優先）。 */
 	UFUNCTION(BlueprintCallable, Category = "Danmaku|Speed")
 	void UpdateMoveSpeed();
@@ -109,4 +130,5 @@ protected:
 
 private:
 	bool bMappingContextAdded = false;
+	FTimerHandle InvincibleTimer;
 };

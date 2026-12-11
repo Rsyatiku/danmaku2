@@ -5,6 +5,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
+#include "Engine/Engine.h"
 #include "Engine/LocalPlayer.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
@@ -69,6 +70,7 @@ ADanmakuCharacter::ADanmakuCharacter()
 void ADanmakuCharacter::BeginPlay()
 {
 	Super::BeginPlay();
+	CurrentHP = MaxHP;
 	AddDefaultMappingContext();
 	ApplyCameraSettings();
 	UpdateMoveSpeed();
@@ -219,4 +221,44 @@ void ADanmakuCharacter::DoJumpStart(const FInputActionValue& Value)
 void ADanmakuCharacter::DoJumpEnd(const FInputActionValue& Value)
 {
 	StopJumping();
+}
+
+float ADanmakuCharacter::TakeDamage(float DamageAmount, FDamageEvent const& DamageEvent, AController* EventInstigator, AActor* DamageCauser)
+{
+	if (bDead || bInvincible || DamageAmount <= 0.0f)
+	{
+		return 0.0f;
+	}
+
+	const float AppliedDamage = Super::TakeDamage(DamageAmount, DamageEvent, EventInstigator, DamageCauser);
+	CurrentHP = FMath::Clamp(CurrentHP - AppliedDamage, 0.0f, MaxHP);
+
+	bInvincible = true;
+	GetWorldTimerManager().SetTimer(InvincibleTimer, this, &ADanmakuCharacter::ResetInvincibility, InvincibleTime, false);
+
+	if (GEngine)
+	{
+		GEngine->AddOnScreenDebugMessage(-1, 2.0f, FColor::Red,
+			FString::Printf(TEXT("Player HP: %.0f / %.0f"), CurrentHP, MaxHP));
+	}
+
+	if (CurrentHP <= 0.0f)
+	{
+		bDead = true;
+		if (UCharacterMovementComponent* MoveComp = GetCharacterMovement())
+		{
+			MoveComp->DisableMovement();
+		}
+		if (APlayerController* PC = Cast<APlayerController>(GetController()))
+		{
+			PC->DisableInput(PC);
+		}
+	}
+
+	return AppliedDamage;
+}
+
+void ADanmakuCharacter::ResetInvincibility()
+{
+	bInvincible = false;
 }

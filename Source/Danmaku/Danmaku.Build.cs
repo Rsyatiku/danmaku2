@@ -19,7 +19,10 @@ public class Danmaku : ModuleRules
 		{
 			"Danmaku",
 			"Danmaku/Player",
-			"Danmaku/Game"
+			"Danmaku/Game",
+			"Danmaku/Projectile",
+			"Danmaku/Boss",
+			"Danmaku/Boss/Attacks"
 		});
 	}
 }
