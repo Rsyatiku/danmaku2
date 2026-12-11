@@ -1,5 +1,6 @@
 #include "Player/DanmakuCharacter.h"
 
+#include "Boss/DanmakuBoss.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -7,10 +8,15 @@
 #include "EnhancedInputSubsystems.h"
 #include "Engine/Engine.h"
 #include "Engine/LocalPlayer.h"
+#include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "InputActionValue.h"
+#include "Kismet/GameplayStatics.h"
+#include "Player/DanmakuPlayerLaser.h"
+#include "Projectile/DanmakuHomingBullet.h"
+#include "TimerManager.h"
 #include "UObject/ConstructorHelpers.h"
 
 ADanmakuCharacter::ADanmakuCharacter()
@@ -71,6 +77,7 @@ void ADanmakuCharacter::BeginPlay()
 {
 	Super::BeginPlay();
 	CurrentHP = MaxHP;
+	BombReadyTime = 0.0f;
 	AddDefaultMappingContext();
 	ApplyCameraSettings();
 	UpdateMoveSpeed();
@@ -129,6 +136,18 @@ void ADanmakuCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCo
 			EnhancedInput->BindAction(JumpAction, ETriggerEvent::Started, this, &ADanmakuCharacter::DoJumpStart);
 			EnhancedInput->BindAction(JumpAction, ETriggerEvent::Completed, this, &ADanmakuCharacter::DoJumpEnd);
 			EnhancedInput->BindAction(JumpAction, ETriggerEvent::Canceled, this, &ADanmakuCharacter::DoJumpEnd);
+		}
+
+		if (FireAction)
+		{
+			EnhancedInput->BindAction(FireAction, ETriggerEvent::Started, this, &ADanmakuCharacter::StartFire);
+			EnhancedInput->BindAction(FireAction, ETriggerEvent::Completed, this, &ADanmakuCharacter::StopFire);
+			EnhancedInput->BindAction(FireAction, ETriggerEvent::Canceled, this, &ADanmakuCharacter::StopFire);
+		}
+
+		if (BombAction)
+		{
+			EnhancedInput->BindAction(BombAction, ETriggerEvent::Started, this, &ADanmakuCharacter::ActivateBomb);
 		}
 	}
 }
@@ -225,7 +244,7 @@ void ADanmakuCharacter::DoJumpEnd(const FInputActionValue& Value)
 
 float ADanmakuCharacter::TakeDamage(float DamageAmount, FDamageEvent const& DamageEvent, AController* EventInstigator, AActor* DamageCauser)
 {
-	if (bDead || bInvincible || DamageAmount <= 0.0f)
+	if (bDead || bInvincible || bBombActive || DamageAmount <= 0.0f)
 	{
 		return 0.0f;
 	}
@@ -261,4 +280,174 @@ float ADanmakuCharacter::TakeDamage(float DamageAmount, FDamageEvent const& Dama
 void ADanmakuCharacter::ResetInvincibility()
 {
 	bInvincible = false;
+}
+
+void ADanmakuCharacter::StartFire()
+{
+	if (bDead || GetWorldTimerManager().IsTimerActive(FireTimer))
+	{
+		return;
+	}
+
+	// 1発目は即時、以降は FireInterval ごと
+	FireOneShot();
+	GetWorldTimerManager().SetTimer(FireTimer, this, &ADanmakuCharacter::FireOneShot, FireInterval, true);
+}
+
+void ADanmakuCharacter::StopFire()
+{
+	GetWorldTimerManager().ClearTimer(FireTimer);
+}
+
+void ADanmakuCharacter::FireOneShot()
+{
+	if (bDead)
+	{
+		return;
+	}
+
+	ADanmakuBoss* Target = FindNearestEnemy();
+	if (!Target)
+	{
+		return;
+	}
+
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	const FVector SpawnLocation = GetActorLocation() + FVector(0.0f, 0.0f, 50.0f);
+	const FVector Direction = (Target->GetActorLocation() - SpawnLocation).GetSafeNormal();
+
+	FActorSpawnParameters Params;
+	Params.Owner = this;
+	Params.Instigator = this;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+
+	UClass* ClassToSpawn = HomingBulletClass ? HomingBulletClass.Get() : ADanmakuHomingBullet::StaticClass();
+	ADanmakuHomingBullet* Bullet = World->SpawnActor<ADanmakuHomingBullet>(ClassToSpawn, SpawnLocation, Direction.Rotation(), Params);
+	if (Bullet)
+	{
+		Bullet->InitHomingBullet(Target, BulletSpeed, BulletDamage, HomingStrength, HomingRange, this);
+		++ShotsFired;
+	}
+}
+
+ADanmakuBoss* ADanmakuCharacter::FindNearestEnemy() const
+{
+	TArray<AActor*> Bosses;
+	UGameplayStatics::GetAllActorsOfClass(this, ADanmakuBoss::StaticClass(), Bosses);
+
+	ADanmakuBoss* BestTarget = nullptr;
+	float BestDistanceSq = HomingRange * HomingRange;
+	for (AActor* Candidate : Bosses)
+	{
+		ADanmakuBoss* Boss = Cast<ADanmakuBoss>(Candidate);
+		if (!Boss || Boss->IsDefeated())
+		{
+			continue;
+		}
+		const float DistanceSq = FVector::DistSquared(Boss->GetActorLocation(), GetActorLocation());
+		if (DistanceSq < BestDistanceSq)
+		{
+			BestDistanceSq = DistanceSq;
+			BestTarget = Boss;
+		}
+	}
+	return BestTarget;
+}
+
+bool ADanmakuCharacter::CanActivateBomb() const
+{
+	const UWorld* World = GetWorld();
+	return !bBombActive && World && World->GetTimeSeconds() >= BombReadyTime;
+}
+
+float ADanmakuCharacter::GetBombCooldownRemaining() const
+{
+	const UWorld* World = GetWorld();
+	return World ? FMath::Max(0.0f, BombReadyTime - World->GetTimeSeconds()) : 0.0f;
+}
+
+void ADanmakuCharacter::ActivateBomb()
+{
+	if (!CanActivateBomb())
+	{
+		return;
+	}
+
+	ADanmakuBoss* Target = FindNearestEnemy();
+	if (!Target)
+	{
+		return;
+	}
+
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	const FVector Origin = GetActorLocation();
+	FVector Direction = (Target->GetActorLocation() - Origin).GetSafeNormal();
+	if (Direction.IsNearlyZero())
+	{
+		Direction = GetActorForwardVector();
+	}
+
+	const FTransform SpawnTransform(Direction.Rotation(), Origin);
+	UClass* LaserClass = PlayerLaserClass ? PlayerLaserClass.Get() : ADanmakuPlayerLaser::StaticClass();
+
+	ADanmakuPlayerLaser* Laser = World->SpawnActorDeferred<ADanmakuPlayerLaser>(
+		LaserClass, SpawnTransform, this, this, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+	if (!Laser)
+	{
+		return;
+	}
+
+	Laser->InitPlayerLaser(BombChargeTime, BombLaserDuration, BombLaserLength, BombLaserWidth,
+		BombTotalDamage, BombDamageInterval, this);
+	Laser->FinishSpawning(SpawnTransform);
+	ActiveBombLaser = Laser;
+
+	bBombActive = true;
+	bInvincible = true;
+	BombReadyTime = World->GetTimeSeconds() + BombCooldown;
+	World->GetTimerManager().SetTimer(BombTimer, this, &ADanmakuCharacter::EndBomb, BombChargeTime + BombLaserDuration, false);
+
+	UE_LOG(LogTemp, Log, TEXT("Bomb activated (cooldown %.0fs)"), BombCooldown);
+}
+
+void ADanmakuCharacter::EndBomb()
+{
+	GetWorldTimerManager().ClearTimer(BombTimer);
+
+	if (ActiveBombLaser.IsValid())
+	{
+		ActiveBombLaser->Destroy();
+	}
+	ActiveBombLaser.Reset();
+
+	bBombActive = false;
+	bInvincible = false;
+
+	UE_LOG(LogTemp, Log, TEXT("Bomb finished; invincibility cleared"));
+}
+
+void ADanmakuCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	GetWorldTimerManager().ClearTimer(FireTimer);
+	GetWorldTimerManager().ClearTimer(BombTimer);
+
+	if (ActiveBombLaser.IsValid())
+	{
+		ActiveBombLaser->Destroy();
+	}
+	ActiveBombLaser.Reset();
+	bBombActive = false;
+	bInvincible = false;
+
+	Super::EndPlay(EndPlayReason);
 }

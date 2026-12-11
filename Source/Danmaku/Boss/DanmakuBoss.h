@@ -9,7 +9,10 @@
 class ADanmakuCharacter;
 class UDanmakuAttackComponent;
 class USceneComponent;
+class USphereComponent;
 class UStaticMeshComponent;
+
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnBossHealthChanged, float, CurrentHealth, float, MaxHealth);
 
 /**
  * ボス本体。攻撃管理コンポーネントを持ち、
@@ -22,6 +25,33 @@ class DANMAKU_API ADanmakuBoss : public AActor
 
 public:
 	ADanmakuBoss();
+
+	// ==== HP ====
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Health")
+	float MaxHP = 10000.0f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Danmaku|Health")
+	float CurrentHP = 10000.0f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Danmaku|Health")
+	bool bDefeated = false;
+
+	UPROPERTY(BlueprintAssignable, Category = "Danmaku|Health")
+	FOnBossHealthChanged OnBossHealthChanged;
+
+	virtual float TakeDamage(float DamageAmount, struct FDamageEvent const& DamageEvent, class AController* EventInstigator, AActor* DamageCauser) override;
+
+	UFUNCTION(BlueprintPure, Category = "Danmaku|Health")
+	float GetHPPercent() const;
+
+	UFUNCTION(BlueprintPure, Category = "Danmaku|Health")
+	float GetCurrentHP() const { return CurrentHP; }
+
+	UFUNCTION(BlueprintPure, Category = "Danmaku|Health")
+	float GetMaxHP() const { return MaxHP; }
+
+	UFUNCTION(BlueprintPure, Category = "Danmaku|Health")
+	bool IsDefeated() const { return bDefeated; }
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Boss")
 	TSubclassOf<ADanmakuBullet> BulletClass;
@@ -57,4 +87,8 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Danmaku|Boss")
 	TObjectPtr<UStaticMeshComponent> BodyMesh;
+
+	/** プレイヤー弾・レーザーを受け付ける当たり判定。 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Danmaku|Boss")
+	TObjectPtr<USphereComponent> Hitbox;
 };

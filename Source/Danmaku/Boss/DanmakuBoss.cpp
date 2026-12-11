@@ -1,6 +1,7 @@
 #include "Boss/DanmakuBoss.h"
 
 #include "Boss/DanmakuAttackComponent.h"
+#include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
@@ -26,6 +27,17 @@ ADanmakuBoss::ADanmakuBoss()
 
 	AttackComponent = CreateDefaultSubobject<UDanmakuAttackComponent>(TEXT("AttackComponent"));
 
+	// プレイヤー弾/レーザー用の当たり判定。
+	// オブジェクトタイプを Pawn にして、既存の弾（Pawn に Overlap）と衝突させる。
+	Hitbox = CreateDefaultSubobject<USphereComponent>(TEXT("Hitbox"));
+	Hitbox->SetupAttachment(Root);
+	Hitbox->InitSphereRadius(150.0f);
+	Hitbox->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+	Hitbox->SetCollisionObjectType(ECC_Pawn);
+	Hitbox->SetCollisionResponseToAllChannels(ECR_Ignore);
+	Hitbox->SetCollisionResponseToChannel(ECC_WorldDynamic, ECR_Overlap);
+	Hitbox->SetGenerateOverlapEvents(true);
+
 	BulletClass = ADanmakuBullet::StaticClass();
 	LaserClass = ADanmakuLaser::StaticClass();
 }
@@ -33,7 +45,45 @@ ADanmakuBoss::ADanmakuBoss()
 void ADanmakuBoss::BeginPlay()
 {
 	Super::BeginPlay();
-	UE_LOG(LogTemp, Log, TEXT("DanmakuBoss BeginPlay at %s"), *GetActorLocation().ToString());
+
+	CurrentHP = MaxHP;
+	OnBossHealthChanged.Broadcast(CurrentHP, MaxHP);
+	UE_LOG(LogTemp, Log, TEXT("DanmakuBoss BeginPlay at %s (HP %.0f)"), *GetActorLocation().ToString(), CurrentHP);
+}
+
+float ADanmakuBoss::TakeDamage(float DamageAmount, FDamageEvent const& DamageEvent, AController* EventInstigator, AActor* DamageCauser)
+{
+	if (bDefeated || DamageAmount <= 0.0f)
+	{
+		return 0.0f;
+	}
+
+	const float AppliedDamage = FMath::Min(DamageAmount, CurrentHP);
+	CurrentHP = FMath::Max(0.0f, CurrentHP - AppliedDamage);
+	OnBossHealthChanged.Broadcast(CurrentHP, MaxHP);
+
+	UE_LOG(LogTemp, Log, TEXT("Boss damaged: %.1f -> HP %.1f / %.1f"), AppliedDamage, CurrentHP, MaxHP);
+
+	if (CurrentHP <= 0.0f)
+	{
+		bDefeated = true;
+		if (AttackComponent)
+		{
+			AttackComponent->StopAttackLoop();
+		}
+		if (Hitbox)
+		{
+			Hitbox->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		}
+		UE_LOG(LogTemp, Log, TEXT("Boss defeated"));
+	}
+
+	return AppliedDamage;
+}
+
+float ADanmakuBoss::GetHPPercent() const
+{
+	return MaxHP > 0.0f ? FMath::Clamp(CurrentHP / MaxHP, 0.0f, 1.0f) : 0.0f;
 }
 
 ADanmakuCharacter* ADanmakuBoss::GetPlayerCharacter() const

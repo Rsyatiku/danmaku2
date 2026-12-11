@@ -4,6 +4,9 @@
 #include "GameFramework/Character.h"
 #include "DanmakuCharacter.generated.h"
 
+class ADanmakuBoss;
+class ADanmakuHomingBullet;
+class ADanmakuPlayerLaser;
 class UCameraComponent;
 class UInputAction;
 class UInputMappingContext;
@@ -86,8 +89,78 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Danmaku|Input")
 	void AddDefaultMappingContext();
 
+	// ==== 通常攻撃（ホーミングショット） ====
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Attack")
+	TSubclassOf<ADanmakuHomingBullet> HomingBulletClass;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Attack")
+	float FireInterval = 0.05f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Attack")
+	float BulletSpeed = 1200.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Attack")
+	float BulletDamage = 2.0f;
+
+	/** 1秒あたりの最大旋回角度（度）。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Attack")
+	float HomingStrength = 240.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Attack")
+	float HomingRange = 1500.0f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Danmaku|Attack")
+	int32 ShotsFired = 0;
+
+	// ==== 必殺技（巨大レーザー） ====
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Bomb")
+	TSubclassOf<ADanmakuPlayerLaser> PlayerLaserClass;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Bomb")
+	float BombChargeTime = 0.75f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Bomb")
+	float BombLaserDuration = 3.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Bomb")
+	float BombLaserLength = 2500.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Bomb")
+	float BombLaserWidth = 150.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Bomb")
+	float BombTotalDamage = 500.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Bomb")
+	float BombDamageInterval = 0.25f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Bomb")
+	float BombCooldown = 30.0f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Danmaku|Bomb")
+	bool bBombActive = false;
+
+	UFUNCTION(BlueprintCallable, Category = "Danmaku|Attack")
+	void StartFire();
+
+	UFUNCTION(BlueprintCallable, Category = "Danmaku|Attack")
+	void StopFire();
+
+	UFUNCTION(BlueprintCallable, Category = "Danmaku|Bomb")
+	void ActivateBomb();
+
+	UFUNCTION(BlueprintPure, Category = "Danmaku|Bomb")
+	bool CanActivateBomb() const;
+
+	UFUNCTION(BlueprintPure, Category = "Danmaku|Bomb")
+	float GetBombCooldownRemaining() const;
+
+	UFUNCTION(BlueprintPure, Category = "Danmaku|Attack")
+	ADanmakuBoss* FindNearestEnemy() const;
+
 protected:
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void OnConstruction(const FTransform& Transform) override;
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 
@@ -128,7 +201,20 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Danmaku|Input")
 	TObjectPtr<UInputAction> JumpAction;
 
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Danmaku|Input")
+	TObjectPtr<UInputAction> FireAction;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Danmaku|Input")
+	TObjectPtr<UInputAction> BombAction;
+
 private:
+	void FireOneShot();
+	void EndBomb();
+
 	bool bMappingContextAdded = false;
 	FTimerHandle InvincibleTimer;
+	FTimerHandle FireTimer;
+	FTimerHandle BombTimer;
+	float BombReadyTime = 0.0f;
+	TWeakObjectPtr<ADanmakuPlayerLaser> ActiveBombLaser;
 };
