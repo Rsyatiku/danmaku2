@@ -168,6 +168,9 @@ protected:
 	void ApplyCameraSettings();
 	void ApplyPlayerVisual();
 
+	/** 無敵中は金色、それ以外は青色にプレイヤーの色を更新する。 */
+	void UpdatePlayerVisualColor();
+
 	void Move(const FInputActionValue& Value);
 	void StartSlow(const FInputActionValue& Value);
 	void StopSlow(const FInputActionValue& Value);

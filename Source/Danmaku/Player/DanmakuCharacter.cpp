@@ -118,11 +118,26 @@ void ADanmakuCharacter::ApplyPlayerVisual()
 		if (BodyMID)
 		{
 			BodyMesh->SetMaterial(0, BodyMID);
-			const FLinearColor PlayerColor(0.1f, 0.6f, 1.0f, 1.0f);
-			BodyMID->SetVectorParameterValue(TEXT("Color"), PlayerColor);
-			BodyMID->SetVectorParameterValue(TEXT("BaseColor"), PlayerColor);
+			UpdatePlayerVisualColor();
 		}
 	}
+}
+
+void ADanmakuCharacter::UpdatePlayerVisualColor()
+{
+	if (!BodyMID)
+	{
+		return;
+	}
+
+	// 無敵中（被弾後の無敵時間・ボム発動中）は金色、それ以外は青色
+	const bool bIsInvincible = bInvincible || bBombActive;
+	const FLinearColor PlayerColor = bIsInvincible
+		? FLinearColor(1.0f, 0.75f, 0.05f, 1.0f)
+		: FLinearColor(0.1f, 0.6f, 1.0f, 1.0f);
+
+	BodyMID->SetVectorParameterValue(TEXT("Color"), PlayerColor);
+	BodyMID->SetVectorParameterValue(TEXT("BaseColor"), PlayerColor);
 }
 
 void ADanmakuCharacter::ApplyCameraSettings()
@@ -283,6 +298,7 @@ float ADanmakuCharacter::TakeDamage(float DamageAmount, FDamageEvent const& Dama
 	CurrentHP = FMath::Clamp(CurrentHP - AppliedDamage, 0.0f, MaxHP);
 
 	bInvincible = true;
+	UpdatePlayerVisualColor();
 	GetWorldTimerManager().SetTimer(InvincibleTimer, this, &ADanmakuCharacter::ResetInvincibility, InvincibleTime, false);
 
 	if (GEngine)
@@ -310,6 +326,7 @@ float ADanmakuCharacter::TakeDamage(float DamageAmount, FDamageEvent const& Dama
 void ADanmakuCharacter::ResetInvincibility()
 {
 	bInvincible = false;
+	UpdatePlayerVisualColor();
 }
 
 void ADanmakuCharacter::StartFire()
@@ -444,6 +461,7 @@ void ADanmakuCharacter::ActivateBomb()
 
 	bBombActive = true;
 	bInvincible = true;
+	UpdatePlayerVisualColor();
 	BombReadyTime = World->GetTimeSeconds() + BombCooldown;
 	World->GetTimerManager().SetTimer(BombTimer, this, &ADanmakuCharacter::EndBomb, BombChargeTime + BombLaserDuration, false);
 
@@ -462,6 +480,7 @@ void ADanmakuCharacter::EndBomb()
 
 	bBombActive = false;
 	bInvincible = false;
+	UpdatePlayerVisualColor();
 
 	UE_LOG(LogTemp, Log, TEXT("Bomb finished; invincibility cleared"));
 }
