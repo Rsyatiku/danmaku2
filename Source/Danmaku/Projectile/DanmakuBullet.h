@@ -32,7 +32,7 @@ public:
 	float Damage = 10.0f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Bullet")
-	float LifeSeconds = 8.0f;
+	float LifeSeconds = 16.0f;
 
 	/** 敵弾の色（赤） */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Bullet")

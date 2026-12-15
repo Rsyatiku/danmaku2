@@ -38,7 +38,7 @@ public:
 	float HomingRange = 1500.0f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Homing")
-	float LifeSeconds = 3.0f;
+	float LifeSeconds = 6.0f;
 
 	/** 自弾の色（青） */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Homing")
