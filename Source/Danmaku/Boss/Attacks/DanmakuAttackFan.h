@@ -16,7 +16,7 @@ public:
 	UDanmakuAttackFan();
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Fan")
-	int32 BulletCount = 7;
+	int32 BulletCount = 14;
 
 	/** 扇の全体角度（度）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Fan")

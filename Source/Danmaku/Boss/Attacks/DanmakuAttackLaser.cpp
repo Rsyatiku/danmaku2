@@ -8,7 +8,7 @@ UDanmakuAttackLaser::UDanmakuAttackLaser()
 {
 	// 5本を短い間隔で連続発射する
 	Interval = 0.3f;
-	BurstCount = 5;
+	BurstCount = 10;
 	PostWait = 0.75f;
 	Weight = 0.4f;
 }

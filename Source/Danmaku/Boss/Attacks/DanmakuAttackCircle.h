@@ -16,7 +16,7 @@ public:
 	UDanmakuAttackCircle();
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Circle")
-	int32 BulletCount = 16;
+	int32 BulletCount = 32;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Circle")
 	float BulletSpeed = 1200.0f;
