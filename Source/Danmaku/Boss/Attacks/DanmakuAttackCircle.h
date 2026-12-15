@@ -19,7 +19,7 @@ public:
 	int32 BulletCount = 16;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Circle")
-	float BulletSpeed = 600.0f;
+	float BulletSpeed = 1200.0f;
 
 	/** 発射角度のオフセット（度）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Circle")

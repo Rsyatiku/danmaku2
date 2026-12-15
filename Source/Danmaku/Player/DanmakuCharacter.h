@@ -9,6 +9,7 @@ class ADanmakuHomingBullet;
 class ADanmakuPlayerLaser;
 class UCameraComponent;
 class UInputAction;
+class UMaterialInstanceDynamic;
 class UInputMappingContext;
 class USpringArmComponent;
 class UStaticMeshComponent;
@@ -165,6 +166,7 @@ protected:
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 
 	void ApplyCameraSettings();
+	void ApplyPlayerVisual();
 
 	void Move(const FInputActionValue& Value);
 	void StartSlow(const FInputActionValue& Value);
@@ -210,6 +212,9 @@ protected:
 private:
 	void FireOneShot();
 	void EndBomb();
+
+	UPROPERTY()
+	TObjectPtr<UMaterialInstanceDynamic> BodyMID;
 
 	bool bMappingContextAdded = false;
 	FTimerHandle InvincibleTimer;

@@ -23,7 +23,7 @@ public:
 	float SpreadAngle = 60.0f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Fan")
-	float BulletSpeed = 800.0f;
+	float BulletSpeed = 1600.0f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Fan")
 	float Damage = 10.0f;

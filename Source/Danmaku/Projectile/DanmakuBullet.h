@@ -4,6 +4,7 @@
 #include "GameFramework/Actor.h"
 #include "DanmakuBullet.generated.h"
 
+class UMaterialInstanceDynamic;
 class UProjectileMovementComponent;
 class USphereComponent;
 class UStaticMeshComponent;
@@ -33,6 +34,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Bullet")
 	float LifeSeconds = 8.0f;
 
+	/** 敵弾の色（赤） */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Bullet")
+	FLinearColor BulletColor = FLinearColor(1.0f, 0.05f, 0.05f, 1.0f);
+
 	UPROPERTY(BlueprintReadOnly, Category = "Danmaku|Bullet")
 	FVector MoveDirection = FVector::ForwardVector;
 
@@ -51,4 +56,7 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Danmaku|Bullet")
 	TObjectPtr<UProjectileMovementComponent> ProjectileMovement;
+
+	UPROPERTY()
+	TObjectPtr<UMaterialInstanceDynamic> BulletMID;
 };

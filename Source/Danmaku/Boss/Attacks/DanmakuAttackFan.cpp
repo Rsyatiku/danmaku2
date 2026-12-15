@@ -5,9 +5,9 @@
 
 UDanmakuAttackFan::UDanmakuAttackFan()
 {
-	Interval = 2.0f;
+	Interval = 1.0f;
 	BurstCount = 3;
-	PostWait = 1.5f;
+	PostWait = 0.75f;
 	Weight = 0.3f;
 }
 

@@ -14,6 +14,7 @@
 #include "GameFramework/SpringArmComponent.h"
 #include "InputActionValue.h"
 #include "Kismet/GameplayStatics.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Player/DanmakuPlayerLaser.h"
 #include "Projectile/DanmakuHomingBullet.h"
 #include "TimerManager.h"
@@ -64,12 +65,12 @@ ADanmakuCharacter::ADanmakuCharacter()
 	BodyMesh->SetupAttachment(RootComponent);
 	BodyMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	BodyMesh->SetGenerateOverlapEvents(false);
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> ConeMesh(TEXT("/Engine/BasicShapes/Cone.Cone"));
-	if (ConeMesh.Succeeded())
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> SphereMesh(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+	if (SphereMesh.Succeeded())
 	{
-		BodyMesh->SetStaticMesh(ConeMesh.Object);
-		BodyMesh->SetRelativeLocation(FVector(0.0f, 0.0f, -96.0f));
-		BodyMesh->SetRelativeScale3D(FVector(0.7f, 0.7f, 1.4f));
+		BodyMesh->SetStaticMesh(SphereMesh.Object);
+		BodyMesh->SetRelativeLocation(FVector::ZeroVector);
+		BodyMesh->SetRelativeScale3D(FVector(0.4f));
 	}
 }
 
@@ -78,6 +79,7 @@ void ADanmakuCharacter::BeginPlay()
 	Super::BeginPlay();
 	CurrentHP = MaxHP;
 	BombReadyTime = 0.0f;
+	ApplyPlayerVisual();
 	AddDefaultMappingContext();
 	ApplyCameraSettings();
 	UpdateMoveSpeed();
@@ -93,6 +95,34 @@ void ADanmakuCharacter::OnConstruction(const FTransform& Transform)
 {
 	Super::OnConstruction(Transform);
 	ApplyCameraSettings();
+}
+
+void ADanmakuCharacter::ApplyPlayerVisual()
+{
+	if (!BodyMesh)
+	{
+		return;
+	}
+
+	// BP側の設定に関係なく、小さな球体の見た目を適用
+	if (UStaticMesh* SphereMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere")))
+	{
+		BodyMesh->SetStaticMesh(SphereMesh);
+	}
+	BodyMesh->SetRelativeLocation(FVector::ZeroVector);
+	BodyMesh->SetRelativeScale3D(FVector(0.4f));
+
+	if (UMaterialInterface* BaseMaterial = BodyMesh->GetMaterial(0))
+	{
+		BodyMID = UMaterialInstanceDynamic::Create(BaseMaterial, this);
+		if (BodyMID)
+		{
+			BodyMesh->SetMaterial(0, BodyMID);
+			const FLinearColor PlayerColor(0.1f, 0.6f, 1.0f, 1.0f);
+			BodyMID->SetVectorParameterValue(TEXT("Color"), PlayerColor);
+			BodyMID->SetVectorParameterValue(TEXT("BaseColor"), PlayerColor);
+		}
+	}
 }
 
 void ADanmakuCharacter::ApplyCameraSettings()

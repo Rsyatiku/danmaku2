@@ -4,6 +4,7 @@
 #include "GameFramework/Actor.h"
 #include "DanmakuHomingBullet.generated.h"
 
+class UMaterialInstanceDynamic;
 class UProjectileMovementComponent;
 class USphereComponent;
 class UStaticMeshComponent;
@@ -39,6 +40,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Homing")
 	float LifeSeconds = 3.0f;
 
+	/** 自弾の色（青） */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Homing")
+	FLinearColor BulletColor = FLinearColor(0.05f, 0.4f, 1.0f, 1.0f);
+
 	UFUNCTION(BlueprintPure, Category = "Danmaku|Homing")
 	AActor* GetTarget() const;
 
@@ -64,4 +69,7 @@ protected:
 
 	UPROPERTY()
 	TWeakObjectPtr<AActor> Target;
+
+	UPROPERTY()
+	TObjectPtr<UMaterialInstanceDynamic> BulletMID;
 };

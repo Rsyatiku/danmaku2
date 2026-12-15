@@ -4,9 +4,9 @@
 
 UDanmakuAttackCircle::UDanmakuAttackCircle()
 {
-	Interval = 3.0f;
+	Interval = 1.5f;
 	BurstCount = 3;
-	PostWait = 1.5f;
+	PostWait = 0.75f;
 	Weight = 0.3f;
 }
 

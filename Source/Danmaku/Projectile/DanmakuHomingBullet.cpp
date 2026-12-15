@@ -6,6 +6,7 @@
 #include "GameFramework/DamageType.h"
 #include "GameFramework/ProjectileMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "UObject/ConstructorHelpers.h"
 
 ADanmakuHomingBullet::ADanmakuHomingBullet()
@@ -45,6 +46,20 @@ void ADanmakuHomingBullet::BeginPlay()
 {
 	Super::BeginPlay();
 	SetLifeSpan(LifeSeconds);
+
+	if (BulletMesh)
+	{
+		if (UMaterialInterface* BaseMaterial = BulletMesh->GetMaterial(0))
+		{
+			BulletMID = UMaterialInstanceDynamic::Create(BaseMaterial, this);
+			if (BulletMID)
+			{
+				BulletMesh->SetMaterial(0, BulletMID);
+				BulletMID->SetVectorParameterValue(TEXT("Color"), BulletColor);
+				BulletMID->SetVectorParameterValue(TEXT("BaseColor"), BulletColor);
+			}
+		}
+	}
 }
 
 void ADanmakuHomingBullet::InitHomingBullet(AActor* InTarget, float InSpeed, float InDamage, float InHomingStrength, float InHomingRange, AActor* InInstigator)
