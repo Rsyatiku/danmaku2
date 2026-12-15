@@ -103,6 +103,29 @@ void ADanmakuBullet::InitBullet(const FVector& InDirection, float InSpeed, float
 	}
 }
 
+void ADanmakuBullet::ApplyBulletStyle(FLinearColor InColor, float MeshScale, float CollisionRadius)
+{
+	if (InColor.A > 0.0f)
+	{
+		BulletColor = InColor;
+		if (BulletMID)
+		{
+			BulletMID->SetVectorParameterValue(TEXT("Color"), BulletColor);
+			BulletMID->SetVectorParameterValue(TEXT("BaseColor"), BulletColor);
+		}
+	}
+
+	if (MeshScale > 0.0f && BulletMesh)
+	{
+		BulletMesh->SetRelativeScale3D(FVector(MeshScale));
+	}
+
+	if (CollisionRadius > 0.0f && Collision)
+	{
+		Collision->SetSphereRadius(CollisionRadius);
+	}
+}
+
 void ADanmakuBullet::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);

@@ -2,16 +2,24 @@
 
 #include "Boss/Attacks/DanmakuAttackBase.h"
 #include "Boss/Attacks/DanmakuAttackCircle.h"
+#include "Boss/Attacks/DanmakuAttackDiagonal.h"
 #include "Boss/Attacks/DanmakuAttackFan.h"
+#include "Boss/Attacks/DanmakuAttackGrid.h"
+#include "Boss/Attacks/DanmakuAttackLargeRing.h"
 #include "Boss/Attacks/DanmakuAttackLaser.h"
 #include "Boss/Attacks/DanmakuAttackSpiral.h"
 #include "Boss/DanmakuBoss.h"
+#include "Engine/Engine.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
+#include "Projectile/DanmakuBullet.h"
 #include "TimerManager.h"
+#include "UObject/UObjectGlobals.h"
 
 UDanmakuAttackComponent::UDanmakuAttackComponent()
 {
-	PrimaryComponentTick.bCanEverTick = false;
+	PrimaryComponentTick.bCanEverTick = true;
+	PrimaryComponentTick.bStartWithTickEnabled = false;
 
 	UDanmakuAttackFan* DefaultFan = CreateDefaultSubobject<UDanmakuAttackFan>(TEXT("DefaultFan"));
 	if (DefaultFan)
@@ -36,6 +44,14 @@ UDanmakuAttackComponent::UDanmakuAttackComponent()
 	{
 		Attacks.Add(DefaultSpiral);
 	}
+
+	// 段階スケジュール用テンプレート
+	GridTemplate = CreateDefaultSubobject<UDanmakuAttackGrid>(TEXT("GridTemplate"));
+	DiagonalTemplate = CreateDefaultSubobject<UDanmakuAttackDiagonal>(TEXT("DiagonalTemplate"));
+	FanTemplate = CreateDefaultSubobject<UDanmakuAttackFan>(TEXT("FanTemplate"));
+	CircleTemplate = CreateDefaultSubobject<UDanmakuAttackCircle>(TEXT("CircleTemplate"));
+	LargeRingTemplate = CreateDefaultSubobject<UDanmakuAttackLargeRing>(TEXT("LargeRingTemplate"));
+	LaserTemplate = CreateDefaultSubobject<UDanmakuAttackLaser>(TEXT("LaserTemplate"));
 }
 
 void UDanmakuAttackComponent::BeginPlay()
@@ -43,12 +59,44 @@ void UDanmakuAttackComponent::BeginPlay()
 	Super::BeginPlay();
 
 	EnsureDefaultAttacks();
+	EnsureDefaultPhases();
+	SetComponentTickEnabled(bShowDebug);
 
 	if (bAutoStart)
 	{
-		StartAttackLoop();
+		if (bUsePhaseSystem)
+		{
+			StartPhaseSystem();
+		}
+		else
+		{
+			StartAttackLoop();
+		}
 	}
 }
+
+void UDanmakuAttackComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	StopPhaseSystem();
+
+	if (UWorld* World = GetWorld())
+	{
+		FTimerManager& TimerManager = World->GetTimerManager();
+		TimerManager.ClearTimer(AttackTimer);
+		TimerManager.ClearTimer(WaitTimer);
+	}
+
+	Super::EndPlay(EndPlayReason);
+}
+
+ADanmakuBoss* UDanmakuAttackComponent::GetBoss() const
+{
+	return Cast<ADanmakuBoss>(GetOwner());
+}
+
+// =====================================================================
+// 従来のランダム攻撃ループ
+// =====================================================================
 
 void UDanmakuAttackComponent::EnsureDefaultAttacks()
 {
@@ -73,9 +121,9 @@ void UDanmakuAttackComponent::EnsureDefaultAttacks()
 
 	// 既存のBP配列に螺旋が無い場合も追加して、螺旋攻撃が必ず使われるようにする
 	bool bHasSpiral = false;
-	for (const UDanmakuAttackBase* Attack : Attacks)
+	for (const TObjectPtr<UDanmakuAttackBase>& Attack : Attacks)
 	{
-		if (Cast<UDanmakuAttackSpiral>(Attack))
+		if (Cast<UDanmakuAttackSpiral>(Attack.Get()))
 		{
 			bHasSpiral = true;
 			break;
@@ -91,11 +139,6 @@ void UDanmakuAttackComponent::EnsureDefaultAttacks()
 	}
 }
 
-ADanmakuBoss* UDanmakuAttackComponent::GetBoss() const
-{
-	return Cast<ADanmakuBoss>(GetOwner());
-}
-
 int32 UDanmakuAttackComponent::SelectNextAttackIndex() const
 {
 	if (Attacks.Num() == 0)
@@ -104,7 +147,7 @@ int32 UDanmakuAttackComponent::SelectNextAttackIndex() const
 	}
 
 	float TotalWeight = 0.0f;
-	for (const UDanmakuAttackBase* Attack : Attacks)
+	for (const TObjectPtr<UDanmakuAttackBase>& Attack : Attacks)
 	{
 		if (Attack)
 		{
@@ -162,8 +205,12 @@ void UDanmakuAttackComponent::StartAttackLoop()
 
 void UDanmakuAttackComponent::StopAttackLoop()
 {
-	UWorld* World = GetWorld();
-	if (World)
+	if (bUsePhaseSystem)
+	{
+		StopPhaseSystem();
+	}
+
+	if (UWorld* World = GetWorld())
 	{
 		FTimerManager& TimerManager = World->GetTimerManager();
 		TimerManager.ClearTimer(AttackTimer);
@@ -225,5 +272,479 @@ void UDanmakuAttackComponent::FinishCurrentAttack()
 		{
 			World->GetTimerManager().SetTimer(WaitTimer, this, &UDanmakuAttackComponent::StartNextAttack, PostWait, false);
 		}
+	}
+}
+
+// =====================================================================
+// HP段階システム
+// =====================================================================
+
+void UDanmakuAttackComponent::EnsureDefaultPhases()
+{
+	if (Phases.Num() > 0)
+	{
+		return;
+	}
+
+	// 既存 Attacks に同じ型の攻撃があれば、BPで調整済みのインスタンスをテンプレートとして流用する
+	auto Resolve = [this](UDanmakuAttackBase* InTemplate) -> UDanmakuAttackBase*
+	{
+		if (!InTemplate)
+		{
+			return nullptr;
+		}
+		for (const TObjectPtr<UDanmakuAttackBase>& Existing : Attacks)
+		{
+			if (Existing && Existing->GetClass() == InTemplate->GetClass())
+			{
+				return Existing.Get();
+			}
+		}
+		return InTemplate;
+	};
+
+	GridTemplate = Resolve(GridTemplate);
+	DiagonalTemplate = Resolve(DiagonalTemplate);
+	FanTemplate = Resolve(FanTemplate);
+	CircleTemplate = Resolve(CircleTemplate);
+	LargeRingTemplate = Resolve(LargeRingTemplate);
+	LaserTemplate = Resolve(LaserTemplate);
+
+	auto AddEntry = [](FDanmakuPhaseConfig& Phase, UDanmakuAttackBase* InTemplate, float Time)
+	{
+		if (!InTemplate)
+		{
+			return;
+		}
+		FDanmakuScheduleEntry Entry;
+		Entry.AttackTemplate = InTemplate;
+		Entry.StartTime = Time;
+		Phase.Schedule.Add(Entry);
+	};
+
+	// ---- 第1段階: HP 10000〜7001 ----
+	FDanmakuPhaseConfig Phase1;
+	Phase1.PhaseName = TEXT("Phase 1 - Lattice");
+	Phase1.EnterAtHPPercent = 1.0f;
+	Phase1.CycleDuration = 9.0f;
+	Phase1.RestTime = 3.0f;
+	AddEntry(Phase1, GridTemplate, 0.0f);
+	AddEntry(Phase1, FanTemplate, 3.0f);
+	AddEntry(Phase1, GridTemplate, 6.0f);
+	Phases.Add(Phase1);
+
+	// ---- 第2段階: HP 7000〜5001 ----
+	FDanmakuPhaseConfig Phase2;
+	Phase2.PhaseName = TEXT("Phase 2 - Crossing");
+	Phase2.EnterAtHPPercent = 0.70f;
+	Phase2.CycleDuration = 12.0f;
+	Phase2.RestTime = 3.0f;
+	AddEntry(Phase2, DiagonalTemplate, 0.0f);
+	AddEntry(Phase2, CircleTemplate, 3.0f);
+	AddEntry(Phase2, GridTemplate, 6.0f);
+	AddEntry(Phase2, DiagonalTemplate, 9.0f);
+	AddEntry(Phase2, CircleTemplate, 9.0f);
+	Phases.Add(Phase2);
+
+	// ---- 第3段階: HP 5000〜2501 ----
+	FDanmakuPhaseConfig Phase3;
+	Phase3.PhaseName = TEXT("Phase 3 - Heavy Orbs");
+	Phase3.EnterAtHPPercent = 0.50f;
+	Phase3.CycleDuration = 12.0f;
+	Phase3.RestTime = 3.0f;
+	AddEntry(Phase3, LargeRingTemplate, 0.0f);
+	AddEntry(Phase3, DiagonalTemplate, 3.0f);
+	AddEntry(Phase3, LaserTemplate, 6.0f);
+	AddEntry(Phase3, FanTemplate, 9.0f);
+	AddEntry(Phase3, LargeRingTemplate, 9.0f);
+	Phases.Add(Phase3);
+
+	// ---- 第4段階: HP 2500〜0 ----
+	FDanmakuPhaseConfig Phase4;
+	Phase4.PhaseName = TEXT("Phase 4 - Final");
+	Phase4.EnterAtHPPercent = 0.25f;
+	Phase4.CycleDuration = 12.0f;
+	Phase4.RestTime = 2.0f;
+	AddEntry(Phase4, GridTemplate, 0.0f);
+	AddEntry(Phase4, DiagonalTemplate, 2.0f);
+	AddEntry(Phase4, LargeRingTemplate, 4.0f);
+	AddEntry(Phase4, CircleTemplate, 6.0f);
+	AddEntry(Phase4, LaserTemplate, 8.0f);
+	// 複合攻撃: 全パターン同時
+	AddEntry(Phase4, GridTemplate, 10.0f);
+	AddEntry(Phase4, DiagonalTemplate, 10.0f);
+	AddEntry(Phase4, FanTemplate, 10.0f);
+	AddEntry(Phase4, CircleTemplate, 10.0f);
+	AddEntry(Phase4, LargeRingTemplate, 10.0f);
+	AddEntry(Phase4, LaserTemplate, 10.0f);
+	Phases.Add(Phase4);
+}
+
+int32 UDanmakuAttackComponent::EvaluatePhaseIndex(float HPPercent) const
+{
+	// 配列はしきい値の降順を想定。後ろ（高段階）から見て最初に一致した段階を返す。
+	for (int32 Index = Phases.Num() - 1; Index >= 0; --Index)
+	{
+		if (HPPercent <= Phases[Index].EnterAtHPPercent + KINDA_SMALL_NUMBER)
+		{
+			return Index;
+		}
+	}
+	return 0;
+}
+
+void UDanmakuAttackComponent::StartPhaseSystem()
+{
+	ADanmakuBoss* Boss = GetBoss();
+	if (!Boss)
+	{
+		return;
+	}
+
+	bPhaseSystemActive = true;
+
+	Boss->OnBossHealthChanged.RemoveDynamic(this, &UDanmakuAttackComponent::HandleBossHealthChanged);
+	Boss->OnBossHealthChanged.AddDynamic(this, &UDanmakuAttackComponent::HandleBossHealthChanged);
+
+	const float HPPercent = Boss->GetMaxHP() > 0.0f
+		? FMath::Clamp(Boss->GetCurrentHP() / Boss->GetMaxHP(), 0.0f, 1.0f)
+		: 1.0f;
+	CurrentPhaseIndex = EvaluatePhaseIndex(HPPercent);
+	NotifyPhaseChanged();
+
+	UE_LOG(LogTemp, Log, TEXT("Phase system start: %s (HP %.1f%%)"), *GetCurrentPhaseName(), HPPercent * 100.0f);
+
+	if (InitialDelay > 0.0f)
+	{
+		if (UWorld* World = GetWorld())
+		{
+			World->GetTimerManager().SetTimer(PhasePauseTimer, this,
+				&UDanmakuAttackComponent::StartCurrentPhaseSchedule, InitialDelay, false);
+		}
+	}
+	else
+	{
+		StartCurrentPhaseSchedule();
+	}
+}
+
+void UDanmakuAttackComponent::StopPhaseSystem()
+{
+	bPhaseSystemActive = false;
+	ClearPhaseTimers();
+	StopAllManagedAttacks();
+
+	if (ADanmakuBoss* Boss = GetBoss())
+	{
+		Boss->OnBossHealthChanged.RemoveDynamic(this, &UDanmakuAttackComponent::HandleBossHealthChanged);
+	}
+}
+
+void UDanmakuAttackComponent::HandleBossHealthChanged(float CurrentHealth, float MaxHealth)
+{
+	if (!bPhaseSystemActive || CurrentHealth <= 0.0f)
+	{
+		return;
+	}
+
+	ADanmakuBoss* Boss = GetBoss();
+	if (Boss && Boss->IsDefeated())
+	{
+		return;
+	}
+
+	const float HPPercent = MaxHealth > 0.0f ? CurrentHealth / MaxHealth : 0.0f;
+	const int32 NewPhaseIndex = EvaluatePhaseIndex(HPPercent);
+
+	// 同じ段階への重複移行を防止（段階は下がる一方）
+	if (NewPhaseIndex > CurrentPhaseIndex)
+	{
+		TransitionToPhase(NewPhaseIndex);
+	}
+}
+
+void UDanmakuAttackComponent::TransitionToPhase(int32 NewPhaseIndex, bool bForce)
+{
+	if (!Phases.IsValidIndex(NewPhaseIndex))
+	{
+		return;
+	}
+	if (!bForce && NewPhaseIndex <= CurrentPhaseIndex)
+	{
+		return;
+	}
+
+	CurrentPhaseIndex = NewPhaseIndex;
+	ClearPhaseTimers();
+	StopAllManagedAttacks();
+
+	if (bClearBulletsOnPhaseChange)
+	{
+		if (ADanmakuBoss* Boss = GetBoss())
+		{
+			Boss->ClearAllEnemyProjectiles();
+		}
+	}
+
+	NotifyPhaseChanged();
+
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	if (PhaseTransitionPause > 0.0f)
+	{
+		World->GetTimerManager().SetTimer(PhasePauseTimer, this,
+			&UDanmakuAttackComponent::StartCurrentPhaseSchedule, PhaseTransitionPause, false);
+	}
+	else
+	{
+		StartCurrentPhaseSchedule();
+	}
+}
+
+void UDanmakuAttackComponent::NotifyPhaseChanged()
+{
+	const FString PhaseName = GetCurrentPhaseName();
+	UE_LOG(LogTemp, Warning, TEXT("Boss phase changed: %s"), *PhaseName);
+
+	if (GEngine)
+	{
+		GEngine->AddOnScreenDebugMessage(-1, 2.5f, FColor::Orange,
+			FString::Printf(TEXT("BOSS PHASE %d: %s"), CurrentPhaseIndex + 1, *PhaseName));
+	}
+}
+
+FString UDanmakuAttackComponent::GetCurrentPhaseName() const
+{
+	return Phases.IsValidIndex(CurrentPhaseIndex) ? Phases[CurrentPhaseIndex].PhaseName : FString();
+}
+
+void UDanmakuAttackComponent::StartCurrentPhaseSchedule()
+{
+	if (!bPhaseSystemActive || !Phases.IsValidIndex(CurrentPhaseIndex))
+	{
+		return;
+	}
+
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	const FDanmakuPhaseConfig& Phase = Phases[CurrentPhaseIndex];
+
+	for (const FDanmakuScheduleEntry& Entry : Phase.Schedule)
+	{
+		UDanmakuAttackBase* Template = Entry.AttackTemplate.Get();
+		if (!Template)
+		{
+			continue;
+		}
+
+		const int32 Repeats = (Entry.RepeatInterval > 0.0f) ? FMath::Max(1, Entry.RepeatCount) : 1;
+		for (int32 Repeat = 0; Repeat < Repeats; ++Repeat)
+		{
+			// テンプレートを複製して内部状態（タイマー・連射回数）の衝突を防ぐ
+			UDanmakuAttackBase* Clone = DuplicateObject<UDanmakuAttackBase>(Template, this);
+			if (!Clone)
+			{
+				continue;
+			}
+			ManagedAttacks.Add(Clone);
+
+			const float Delay = FMath::Max(0.0f, Entry.StartTime + Repeat * Entry.RepeatInterval);
+			FTimerHandle Handle;
+			FTimerDelegate Delegate = FTimerDelegate::CreateWeakLambda(this, [this, Clone]()
+			{
+				StartManagedAttack(Clone);
+			});
+			World->GetTimerManager().SetTimer(Handle, Delegate, FMath::Max(0.01f, Delay), false);
+			ScheduleTimers.Add(Handle);
+		}
+	}
+
+	UE_LOG(LogTemp, Log, TEXT("Phase schedule started: %s (%d entries)"), *Phase.PhaseName, Phase.Schedule.Num());
+
+	World->GetTimerManager().SetTimer(CycleTimer, this, &UDanmakuAttackComponent::RepeatPhaseSchedule,
+		FMath::Max(1.0f, Phase.CycleDuration + Phase.RestTime), false);
+}
+
+void UDanmakuAttackComponent::RepeatPhaseSchedule()
+{
+	if (!bPhaseSystemActive)
+	{
+		return;
+	}
+
+	// 前の周のスケジュール用タイマーはすべて発火済みなので破棄してよい
+	ScheduleTimers.Reset();
+	StartCurrentPhaseSchedule();
+}
+
+void UDanmakuAttackComponent::TriggerAttackTemplate(UDanmakuAttackBase* AttackTemplate)
+{
+	if (!AttackTemplate || !GetBoss())
+	{
+		return;
+	}
+
+	UDanmakuAttackBase* Clone = DuplicateObject<UDanmakuAttackBase>(AttackTemplate, this);
+	if (!Clone)
+	{
+		return;
+	}
+	ManagedAttacks.Add(Clone);
+	StartManagedAttack(Clone);
+}
+
+void UDanmakuAttackComponent::StartManagedAttack(UDanmakuAttackBase* Attack)
+{
+	if (!bPhaseSystemActive || !Attack)
+	{
+		return;
+	}
+
+	ADanmakuBoss* Boss = GetBoss();
+	UWorld* World = GetWorld();
+	if (!Boss || !World)
+	{
+		return;
+	}
+
+	Attack->BeginAttack(Boss);
+	ActiveAttacks.Add(Attack);
+
+	UE_LOG(LogTemp, Log, TEXT("Phase attack start: %s (%s)"), *Attack->GetAttackName(), *GetCurrentPhaseName());
+
+	FTimerHandle Handle;
+	FTimerDelegate Delegate = FTimerDelegate::CreateWeakLambda(this, [this, Attack]()
+	{
+		FinishManagedAttack(Attack);
+	});
+	World->GetTimerManager().SetTimer(Handle, Delegate, FMath::Max(0.05f, Attack->GetDuration()), false);
+	ActiveAttackTimers.Add(Attack, Handle);
+}
+
+void UDanmakuAttackComponent::FinishManagedAttack(UDanmakuAttackBase* Attack)
+{
+	if (!Attack)
+	{
+		return;
+	}
+
+	Attack->EndAttack();
+
+	if (UWorld* World = GetWorld())
+	{
+		if (FTimerHandle* Handle = ActiveAttackTimers.Find(Attack))
+		{
+			World->GetTimerManager().ClearTimer(*Handle);
+		}
+	}
+	ActiveAttackTimers.Remove(Attack);
+	ActiveAttacks.Remove(Attack);
+	ManagedAttacks.Remove(Attack);
+
+	UE_LOG(LogTemp, Log, TEXT("Phase attack end: %s (%s)"), *Attack->GetAttackName(), *GetCurrentPhaseName());
+}
+
+void UDanmakuAttackComponent::StopAllManagedAttacks()
+{
+	if (UWorld* World = GetWorld())
+	{
+		for (TPair<UDanmakuAttackBase*, FTimerHandle>& Pair : ActiveAttackTimers)
+		{
+			World->GetTimerManager().ClearTimer(Pair.Value);
+		}
+	}
+	ActiveAttackTimers.Reset();
+
+	for (const TObjectPtr<UDanmakuAttackBase>& Attack : ActiveAttacks)
+	{
+		if (Attack)
+		{
+			Attack->EndAttack();
+		}
+	}
+	ActiveAttacks.Reset();
+	ManagedAttacks.Reset();
+}
+
+void UDanmakuAttackComponent::ClearPhaseTimers()
+{
+	if (UWorld* World = GetWorld())
+	{
+		FTimerManager& TimerManager = World->GetTimerManager();
+		TimerManager.ClearTimer(CycleTimer);
+		TimerManager.ClearTimer(PhasePauseTimer);
+		for (FTimerHandle& Handle : ScheduleTimers)
+		{
+			TimerManager.ClearTimer(Handle);
+		}
+	}
+	ScheduleTimers.Reset();
+}
+
+// =====================================================================
+// デバッグ
+// =====================================================================
+
+void UDanmakuAttackComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
+{
+	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+
+	if (!bShowDebug)
+	{
+		return;
+	}
+
+	DebugAccum += DeltaTime;
+	if (DebugAccum < 0.25f)
+	{
+		return;
+	}
+	DebugAccum = 0.0f;
+
+	ADanmakuBoss* Boss = GetBoss();
+
+	int32 BulletCount = 0;
+	if (UWorld* World = GetWorld())
+	{
+		for (TActorIterator<ADanmakuBullet> It(World); It; ++It)
+		{
+			ADanmakuBullet* Bullet = *It;
+			if (IsValid(Bullet) && (!Boss || Bullet->GetOwner() == Boss))
+			{
+				++BulletCount;
+			}
+		}
+	}
+
+	FString ActiveNames;
+	for (const TObjectPtr<UDanmakuAttackBase>& Attack : ActiveAttacks)
+	{
+		if (Attack)
+		{
+			if (!ActiveNames.IsEmpty())
+			{
+				ActiveNames += TEXT(", ");
+			}
+			ActiveNames += Attack->GetAttackName();
+		}
+	}
+
+	if (GEngine && Boss)
+	{
+		GEngine->AddOnScreenDebugMessage(101, 0.3f, FColor::Cyan,
+			FString::Printf(TEXT("[Boss] HP %.0f / %.0f   Phase %d (%s)   Dead=%s"),
+				Boss->GetCurrentHP(), Boss->GetMaxHP(), CurrentPhaseIndex + 1, *GetCurrentPhaseName(),
+				Boss->IsDefeated() ? TEXT("YES") : TEXT("NO")));
+		GEngine->AddOnScreenDebugMessage(102, 0.3f, FColor::Green,
+			FString::Printf(TEXT("[Danmaku] Active: %s   Bullets: %d"),
+				ActiveNames.IsEmpty() ? TEXT("-") : *ActiveNames, BulletCount));
 	}
 }

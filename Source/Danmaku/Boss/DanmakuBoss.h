@@ -56,6 +56,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Boss")
 	TSubclassOf<ADanmakuBullet> BulletClass;
 
+	/** 大型弾のクラス（未設定なら通常弾クラスを使用）。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Boss")
+	TSubclassOf<ADanmakuBullet> LargeBulletClass;
+
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Boss")
 	TSubclassOf<ADanmakuLaser> LaserClass;
 
@@ -75,9 +79,25 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Danmaku|Boss")
 	ADanmakuBullet* SpawnBullet(const FVector& Direction, float Speed, float Damage, float MaxRange = 0.0f);
 
+	/** マズルオフセットを適用せず、指定位置から弾を生成する（格子弾幕などで使用）。 */
+	UFUNCTION(BlueprintCallable, Category = "Danmaku|Boss")
+	ADanmakuBullet* SpawnBulletAt(const FVector& SpawnLocation, const FVector& Direction, float Speed, float Damage,
+		float MaxRange = 0.0f, TSubclassOf<ADanmakuBullet> ClassOverride = nullptr);
+
+	/** 大型の黄色い弾を生成する。 */
+	UFUNCTION(BlueprintCallable, Category = "Danmaku|Boss")
+	ADanmakuBullet* SpawnLargeBullet(const FVector& Direction, float Speed, float Damage, float MaxRange = 0.0f);
+
+	/** ボスが生成した弾とレーザーをすべて消去する（段階移行・撃破時）。 */
+	UFUNCTION(BlueprintCallable, Category = "Danmaku|Boss")
+	void ClearAllEnemyProjectiles();
+
 	UFUNCTION(BlueprintCallable, Category = "Danmaku|Boss")
 	ADanmakuLaser* SpawnLaser(const FVector& Direction, float ChargeTime, float FireTime,
 		float Length, float Thickness, float Damage, float DamageInterval);
+
+	UFUNCTION(BlueprintPure, Category = "Danmaku|Boss")
+	UDanmakuAttackComponent* GetAttackComponent() const { return AttackComponent; }
 
 protected:
 	virtual void BeginPlay() override;

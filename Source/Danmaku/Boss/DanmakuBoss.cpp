@@ -4,8 +4,10 @@
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
 #include "Player/DanmakuCharacter.h"
+#include "Projectile/DanmakuLargeBullet.h"
 #include "UObject/ConstructorHelpers.h"
 
 ADanmakuBoss::ADanmakuBoss()
@@ -39,6 +41,7 @@ ADanmakuBoss::ADanmakuBoss()
 	Hitbox->SetGenerateOverlapEvents(true);
 
 	BulletClass = ADanmakuBullet::StaticClass();
+	LargeBulletClass = ADanmakuLargeBullet::StaticClass();
 	LaserClass = ADanmakuLaser::StaticClass();
 }
 
@@ -75,6 +78,8 @@ float ADanmakuBoss::TakeDamage(float DamageAmount, FDamageEvent const& DamageEve
 		{
 			Hitbox->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		}
+		// 撃破時: 残っている敵弾・レーザーをすべて消去
+		ClearAllEnemyProjectiles();
 		UE_LOG(LogTemp, Log, TEXT("Boss defeated"));
 	}
 
@@ -98,14 +103,24 @@ FVector ADanmakuBoss::GetMuzzleLocation() const
 
 ADanmakuBullet* ADanmakuBoss::SpawnBullet(const FVector& Direction, float Speed, float Damage, float MaxRange)
 {
+	const FVector Dir = Direction.GetSafeNormal();
+	return SpawnBulletAt(GetMuzzleLocation() + Dir * MuzzleOffset, Dir, Speed, Damage, MaxRange);
+}
+
+ADanmakuBullet* ADanmakuBoss::SpawnBulletAt(const FVector& SpawnLocation, const FVector& Direction, float Speed, float Damage,
+	float MaxRange, TSubclassOf<ADanmakuBullet> ClassOverride)
+{
 	UWorld* World = GetWorld();
 	if (!World)
 	{
 		return nullptr;
 	}
 
-	const FVector Dir = Direction.GetSafeNormal();
-	const FVector SpawnLocation = GetMuzzleLocation() + Dir * MuzzleOffset;
+	FVector Dir = Direction.GetSafeNormal();
+	if (Dir.IsNearlyZero())
+	{
+		Dir = FVector::ForwardVector;
+	}
 	const FRotator SpawnRotation = Dir.Rotation();
 
 	FActorSpawnParameters Params;
@@ -113,7 +128,9 @@ ADanmakuBullet* ADanmakuBoss::SpawnBullet(const FVector& Direction, float Speed,
 	Params.Instigator = nullptr;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 
-	UClass* ClassToSpawn = BulletClass ? BulletClass.Get() : ADanmakuBullet::StaticClass();
+	UClass* ClassToSpawn = ClassOverride
+		? ClassOverride.Get()
+		: (BulletClass ? BulletClass.Get() : ADanmakuBullet::StaticClass());
 	ADanmakuBullet* Bullet = World->SpawnActor<ADanmakuBullet>(ClassToSpawn, SpawnLocation, SpawnRotation, Params);
 	if (Bullet)
 	{
@@ -122,6 +139,44 @@ ADanmakuBullet* ADanmakuBoss::SpawnBullet(const FVector& Direction, float Speed,
 		Bullet->InitBullet(Dir, Speed, Damage, this);
 	}
 	return Bullet;
+}
+
+ADanmakuBullet* ADanmakuBoss::SpawnLargeBullet(const FVector& Direction, float Speed, float Damage, float MaxRange)
+{
+	const FVector Dir = Direction.GetSafeNormal();
+	ADanmakuBullet* Bullet = SpawnBulletAt(GetMuzzleLocation() + Dir * MuzzleOffset, Dir, Speed, Damage, MaxRange, LargeBulletClass);
+	if (Bullet)
+	{
+		// クラス設定に関係なく大型・黄色の見た目と当たり判定を保証する
+		Bullet->ApplyBulletStyle(FLinearColor(1.0f, 0.85f, 0.05f, 1.0f), 0.7f, 40.0f);
+	}
+	return Bullet;
+}
+
+void ADanmakuBoss::ClearAllEnemyProjectiles()
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	for (TActorIterator<ADanmakuBullet> It(World); It; ++It)
+	{
+		ADanmakuBullet* Bullet = *It;
+		if (IsValid(Bullet) && Bullet->GetOwner() == this)
+		{
+			Bullet->Destroy();
+		}
+	}
+
+	for (TActorIterator<ADanmakuLaser> It(World); It; ++It)
+	{
+		if (ADanmakuLaser* Laser = *It)
+		{
+			Laser->Destroy();
+		}
+	}
 }
 
 ADanmakuLaser* ADanmakuBoss::SpawnLaser(const FVector& Direction, float ChargeTime, float FireTime,

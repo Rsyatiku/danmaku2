@@ -7,10 +7,64 @@
 class ADanmakuBoss;
 class UDanmakuAttackBase;
 
+/** 弾幕スケジュールの1項目。 */
+USTRUCT(BlueprintType)
+struct FDanmakuScheduleEntry
+{
+	GENERATED_BODY()
+
+	/** 実行する攻撃のテンプレート。実行時に複製されるので同じテンプレートを複数回使える。 */
+	UPROPERTY(EditAnywhere, Instanced, BlueprintReadWrite, Category = "Danmaku|Schedule")
+	TObjectPtr<UDanmakuAttackBase> AttackTemplate = nullptr;
+
+	/** 段階開始から攻撃を開始するまでの時間（秒）。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Schedule")
+	float StartTime = 0.0f;
+
+	/** 繰り返し間隔（秒）。0 以下で繰り返さない。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Schedule")
+	float RepeatInterval = 0.0f;
+
+	/** 実行回数（RepeatInterval が 0 のときは無視）。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Schedule")
+	int32 RepeatCount = 1;
+};
+
+/** HP段階ごとの弾幕設定。 */
+USTRUCT(BlueprintType)
+struct FDanmakuPhaseConfig
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Phase")
+	FString PhaseName = TEXT("Phase");
+
+	/** このHP割合以下になったらこの段階へ移行（配列は降順推奨）。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Phase")
+	float EnterAtHPPercent = 1.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Phase")
+	TArray<FDanmakuScheduleEntry> Schedule;
+
+	/** スケジュール1周の長さ（秒）。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Phase")
+	float CycleDuration = 9.0f;
+
+	/** 1周後の休止時間（秒）。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Phase")
+	float RestTime = 3.0f;
+};
+
 /**
- * ボスの攻撃を順番に実行・管理するコンポーネント。
- * 攻撃中は次の攻撃を開始しないため、攻撃が重複しない。
- * Attacks 配列に攻撃クラスのインスタンスを追加すれば拡張できる。
+ * ボスの攻撃を管理するコンポーネント。
+ *
+ * 2つのモードを持つ:
+ *  - ランダム攻撃ループ（従来動作）: Attacks から重み付きで1つずつ実行。
+ *  - HP段階システム（bUsePhaseSystem）: ボスHPに応じて4段階に切り替え、
+ *    段階ごとのスケジュールに沿って複数の攻撃を同時実行する。
+ *
+ * スケジュール内の攻撃は実行時に複製されるため、同じテンプレートを
+ * 複数回・同時に使っても内部状態が衝突しない。
  */
 UCLASS(ClassGroup = (Danmaku), meta = (BlueprintSpawnableComponent))
 class DANMAKU_API UDanmakuAttackComponent : public UActorComponent
@@ -20,6 +74,7 @@ class DANMAKU_API UDanmakuAttackComponent : public UActorComponent
 public:
 	UDanmakuAttackComponent();
 
+	// ==== 従来のランダム攻撃ループ ====
 	UPROPERTY(EditAnywhere, Instanced, BlueprintReadWrite, Category = "Danmaku|Attack")
 	TArray<TObjectPtr<UDanmakuAttackBase>> Attacks;
 
@@ -41,6 +96,49 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Danmaku|Attack")
 	bool bAttacking = false;
 
+	// ==== HP段階システム ====
+	/** true なら Attacks のランダムループの代わりに HP 段階スケジュールを実行する。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Phase")
+	bool bUsePhaseSystem = true;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Phase")
+	TArray<FDanmakuPhaseConfig> Phases;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Danmaku|Phase")
+	int32 CurrentPhaseIndex = -1;
+
+	/** 段階移行時に敵弾・レーザーを消去する。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Phase")
+	bool bClearBulletsOnPhaseChange = true;
+
+	/** 段階移行時の演出待ち時間（秒）。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Phase")
+	float PhaseTransitionPause = 1.5f;
+
+	/** デバッグ情報を画面に表示する（開発用）。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Debug")
+	bool bShowDebug = false;
+
+	// ==== スケジュールで使う攻撃テンプレート（Details で調整可能） ====
+	UPROPERTY(EditAnywhere, Instanced, BlueprintReadWrite, Category = "Danmaku|Templates")
+	TObjectPtr<UDanmakuAttackBase> GridTemplate;
+
+	UPROPERTY(EditAnywhere, Instanced, BlueprintReadWrite, Category = "Danmaku|Templates")
+	TObjectPtr<UDanmakuAttackBase> DiagonalTemplate;
+
+	UPROPERTY(EditAnywhere, Instanced, BlueprintReadWrite, Category = "Danmaku|Templates")
+	TObjectPtr<UDanmakuAttackBase> FanTemplate;
+
+	UPROPERTY(EditAnywhere, Instanced, BlueprintReadWrite, Category = "Danmaku|Templates")
+	TObjectPtr<UDanmakuAttackBase> CircleTemplate;
+
+	UPROPERTY(EditAnywhere, Instanced, BlueprintReadWrite, Category = "Danmaku|Templates")
+	TObjectPtr<UDanmakuAttackBase> LargeRingTemplate;
+
+	UPROPERTY(EditAnywhere, Instanced, BlueprintReadWrite, Category = "Danmaku|Templates")
+	TObjectPtr<UDanmakuAttackBase> LaserTemplate;
+
+	// ==== API ====
 	UFUNCTION(BlueprintCallable, Category = "Danmaku|Attack")
 	void StartAttackLoop();
 
@@ -50,23 +148,82 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Danmaku|Attack")
 	void StartNextAttack();
 
+	UFUNCTION(BlueprintCallable, Category = "Danmaku|Phase")
+	void StartPhaseSystem();
+
+	UFUNCTION(BlueprintCallable, Category = "Danmaku|Phase")
+	void StopPhaseSystem();
+
+	/** 指定段階へ移行する（デバッグ・強制演出用）。 */
+	UFUNCTION(BlueprintCallable, Category = "Danmaku|Phase")
+	void TransitionToPhase(int32 NewPhaseIndex, bool bForce = false);
+
+	/** 攻撃テンプレートを1回だけ実行する。 */
+	UFUNCTION(BlueprintCallable, Category = "Danmaku|Phase")
+	void TriggerAttackTemplate(UDanmakuAttackBase* AttackTemplate);
+
+	UFUNCTION(BlueprintPure, Category = "Danmaku|Phase")
+	FString GetCurrentPhaseName() const;
+
+	UFUNCTION(BlueprintPure, Category = "Danmaku|Attack")
+	int32 GetActiveAttackCount() const { return ActiveAttacks.Num(); }
+
 	UFUNCTION(BlueprintCallable, Category = "Danmaku|Attack")
 	ADanmakuBoss* GetBoss() const;
 
 protected:
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
 	UFUNCTION()
 	void FinishCurrentAttack();
 
-	void EnsureDefaultAttacks();
+	UFUNCTION()
+	void HandleBossHealthChanged(float CurrentHealth, float MaxHealth);
 
-	/** Weight に基づいて次に実行する攻撃のインデックスを選ぶ。 */
+	/** 段階のスケジュールを（再）開始する。 */
+	UFUNCTION()
+	void StartCurrentPhaseSchedule();
+
+	/** 1周終了後にスケジュールを繰り返す。 */
+	UFUNCTION()
+	void RepeatPhaseSchedule();
+
+	void EnsureDefaultAttacks();
+	void EnsureDefaultPhases();
+
+	/** HP割合から現在の段階インデックスを求める。 */
+	int32 EvaluatePhaseIndex(float HPPercent) const;
+
+	void ClearPhaseTimers();
+	void StartManagedAttack(UDanmakuAttackBase* Attack);
+	void FinishManagedAttack(UDanmakuAttackBase* Attack);
+	void StopAllManagedAttacks();
+	void NotifyPhaseChanged();
+
+	/** 重み付きで次に実行する攻撃のインデックスを選ぶ。 */
 	int32 SelectNextAttackIndex() const;
 
 	UPROPERTY()
 	TObjectPtr<UDanmakuAttackBase> CurrentAttack;
 
+	/** 実行中の攻撃（複数同時実行可）。 */
+	UPROPERTY()
+	TArray<TObjectPtr<UDanmakuAttackBase>> ActiveAttacks;
+
+	/** スケジュール済み・実行中の複製攻撃（GC防止）。 */
+	UPROPERTY()
+	TArray<TObjectPtr<UDanmakuAttackBase>> ManagedAttacks;
+
 	FTimerHandle AttackTimer;
 	FTimerHandle WaitTimer;
+	FTimerHandle CycleTimer;
+	FTimerHandle PhasePauseTimer;
+
+	TArray<FTimerHandle> ScheduleTimers;
+	TMap<UDanmakuAttackBase*, FTimerHandle> ActiveAttackTimers;
+
+	bool bPhaseSystemActive = false;
+	float DebugAccum = 0.0f;
 };

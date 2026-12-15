@@ -1,5 +1,6 @@
 #include "UI/DanmakuHUD.h"
 
+#include "Boss/DanmakuAttackComponent.h"
 #include "Boss/DanmakuBoss.h"
 #include "CanvasItem.h"
 #include "Engine/Canvas.h"
@@ -44,6 +45,17 @@ void ADanmakuHUD::DrawBossHP()
 
 	const FString HPText = FString::Printf(TEXT("BOSS  %.0f / %.0f"), Boss->GetCurrentHP(), Boss->GetMaxHP());
 	DrawText(HPText, FLinearColor::White, BarX, BarY - 26.0f, GEngine ? GEngine->GetMediumFont() : nullptr, 1.2f, false);
+
+	// 現在の攻撃段階
+	if (Boss->AttackComponent)
+	{
+		const FString PhaseName = Boss->AttackComponent->GetCurrentPhaseName();
+		if (!PhaseName.IsEmpty())
+		{
+			DrawText(PhaseName, FLinearColor(1.0f, 0.8f, 0.2f), BarX + BarWidth - 190.0f, BarY - 26.0f,
+				GEngine ? GEngine->GetMediumFont() : nullptr, 1.1f, false);
+		}
+	}
 
 	if (Boss->IsDefeated())
 	{

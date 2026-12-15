@@ -25,6 +25,13 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Danmaku|Bullet")
 	void InitBullet(const FVector& InDirection, float InSpeed, float InDamage, AActor* InOwner);
 
+	/**
+	 * 生成後に見た目・当たり判定を調整する。
+	 * InColor は A>0 のときのみ適用。MeshScale/CollisionRadius は 0 以下で変更しない。
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Danmaku|Bullet")
+	void ApplyBulletStyle(FLinearColor InColor, float MeshScale = 0.0f, float CollisionRadius = 0.0f);
+
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Bullet")
 	float Speed = 800.0f;
 
