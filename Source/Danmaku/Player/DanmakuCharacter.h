@@ -48,11 +48,11 @@ public:
 
 	// ==== カメラ設定 ====
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Camera")
-	float CameraArmLength = 1000.0f;
+	float ViewDistance = 1500.0f;
 
-	/** 見下ろし角度（Pitch）。-60 で斜め上から見下ろし。 */
+	/** 見下ろし角度（Pitch）。-38 で奥行きを確認しやすい斜め視点。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Camera")
-	FRotator CameraAngle = FRotator(-60.0f, 0.0f, 0.0f);
+	FRotator ViewAngle = FRotator(-38.0f, 0.0f, 0.0f);
 
 	// ==== 移動/ジャンプ設定 ====
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Movement")

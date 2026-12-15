@@ -51,14 +51,14 @@ ADanmakuCharacter::ADanmakuCharacter()
 	CameraBoom->bInheritYaw = false;
 	CameraBoom->bInheritRoll = false;
 	CameraBoom->bDoCollisionTest = false;
-	CameraBoom->TargetArmLength = CameraArmLength;
-	CameraBoom->SetRelativeRotation(CameraAngle);
+	CameraBoom->TargetArmLength = ViewDistance;
+	CameraBoom->SetRelativeRotation(ViewAngle);
 
 	// カメラ
 	TopDownCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("TopDownCamera"));
 	TopDownCamera->SetupAttachment(CameraBoom, USpringArmComponent::SocketName);
 	TopDownCamera->bUsePawnControlRotation = false;
-	TopDownCamera->SetFieldOfView(75.0f);
+	TopDownCamera->SetFieldOfView(80.0f);
 
 	// 仮の視認用メッシュ（BPで差し替え可能）
 	BodyMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("BodyMesh"));
@@ -144,8 +144,8 @@ void ADanmakuCharacter::ApplyCameraSettings()
 {
 	if (CameraBoom)
 	{
-		CameraBoom->TargetArmLength = CameraArmLength;
-		CameraBoom->SetRelativeRotation(CameraAngle);
+		CameraBoom->TargetArmLength = ViewDistance;
+		CameraBoom->SetRelativeRotation(ViewAngle);
 	}
 }
 
