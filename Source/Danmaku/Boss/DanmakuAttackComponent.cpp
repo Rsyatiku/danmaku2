@@ -4,6 +4,7 @@
 #include "Boss/Attacks/DanmakuAttackCircle.h"
 #include "Boss/Attacks/DanmakuAttackFan.h"
 #include "Boss/Attacks/DanmakuAttackLaser.h"
+#include "Boss/Attacks/DanmakuAttackSpiral.h"
 #include "Boss/DanmakuBoss.h"
 #include "Engine/World.h"
 #include "TimerManager.h"
@@ -29,6 +30,12 @@ UDanmakuAttackComponent::UDanmakuAttackComponent()
 	{
 		Attacks.Add(DefaultCircle);
 	}
+
+	UDanmakuAttackSpiral* DefaultSpiral = CreateDefaultSubobject<UDanmakuAttackSpiral>(TEXT("DefaultSpiral"));
+	if (DefaultSpiral)
+	{
+		Attacks.Add(DefaultSpiral);
+	}
 }
 
 void UDanmakuAttackComponent::BeginPlay()
@@ -45,25 +52,42 @@ void UDanmakuAttackComponent::BeginPlay()
 
 void UDanmakuAttackComponent::EnsureDefaultAttacks()
 {
-	if (Attacks.Num() > 0)
+	if (Attacks.Num() == 0)
 	{
-		return;
+		UDanmakuAttackFan* Fan = NewObject<UDanmakuAttackFan>(this);
+		if (Fan)
+		{
+			Attacks.Add(Fan);
+		}
+		UDanmakuAttackLaser* Laser = NewObject<UDanmakuAttackLaser>(this);
+		if (Laser)
+		{
+			Attacks.Add(Laser);
+		}
+		UDanmakuAttackCircle* Circle = NewObject<UDanmakuAttackCircle>(this);
+		if (Circle)
+		{
+			Attacks.Add(Circle);
+		}
 	}
 
-	UDanmakuAttackFan* Fan = NewObject<UDanmakuAttackFan>(this);
-	if (Fan)
+	// 既存のBP配列に螺旋が無い場合も追加して、螺旋攻撃が必ず使われるようにする
+	bool bHasSpiral = false;
+	for (const UDanmakuAttackBase* Attack : Attacks)
 	{
-		Attacks.Add(Fan);
+		if (Cast<UDanmakuAttackSpiral>(Attack))
+		{
+			bHasSpiral = true;
+			break;
+		}
 	}
-	UDanmakuAttackLaser* Laser = NewObject<UDanmakuAttackLaser>(this);
-	if (Laser)
+	if (!bHasSpiral)
 	{
-		Attacks.Add(Laser);
-	}
-	UDanmakuAttackCircle* Circle = NewObject<UDanmakuAttackCircle>(this);
-	if (Circle)
-	{
-		Attacks.Add(Circle);
+		UDanmakuAttackSpiral* Spiral = NewObject<UDanmakuAttackSpiral>(this);
+		if (Spiral)
+		{
+			Attacks.Add(Spiral);
+		}
 	}
 }
 

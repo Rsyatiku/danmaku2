@@ -38,11 +38,16 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Bullet")
 	FLinearColor BulletColor = FLinearColor(1.0f, 0.05f, 0.05f, 1.0f);
 
+	/** 発射地点からこの距離を超えたら破棄する（0で無効）。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Bullet")
+	float MaxRange = 0.0f;
+
 	UPROPERTY(BlueprintReadOnly, Category = "Danmaku|Bullet")
 	FVector MoveDirection = FVector::ForwardVector;
 
 protected:
 	virtual void BeginPlay() override;
+	virtual void Tick(float DeltaSeconds) override;
 
 	UFUNCTION()
 	void OnSphereOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor, UPrimitiveComponent* OtherComp,
@@ -59,4 +64,7 @@ protected:
 
 	UPROPERTY()
 	TObjectPtr<UMaterialInstanceDynamic> BulletMID;
+
+	/** 画面外判定の基準となる発射位置。 */
+	FVector SpawnLocation = FVector::ZeroVector;
 };

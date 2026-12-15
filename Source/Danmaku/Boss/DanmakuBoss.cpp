@@ -96,7 +96,7 @@ FVector ADanmakuBoss::GetMuzzleLocation() const
 	return GetActorLocation();
 }
 
-ADanmakuBullet* ADanmakuBoss::SpawnBullet(const FVector& Direction, float Speed, float Damage)
+ADanmakuBullet* ADanmakuBoss::SpawnBullet(const FVector& Direction, float Speed, float Damage, float MaxRange)
 {
 	UWorld* World = GetWorld();
 	if (!World)
@@ -117,6 +117,8 @@ ADanmakuBullet* ADanmakuBoss::SpawnBullet(const FVector& Direction, float Speed,
 	ADanmakuBullet* Bullet = World->SpawnActor<ADanmakuBullet>(ClassToSpawn, SpawnLocation, SpawnRotation, Params);
 	if (Bullet)
 	{
+		// 射程を超えた弾は破棄される
+		Bullet->MaxRange = MaxRange;
 		Bullet->InitBullet(Dir, Speed, Damage, this);
 	}
 	return Bullet;

@@ -11,7 +11,9 @@
 
 ADanmakuBullet::ADanmakuBullet()
 {
-	PrimaryActorTick.bCanEverTick = false;
+	// MaxRange が設定された弾だけ Tick を有効にして画面外破棄を行う
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bStartWithTickEnabled = false;
 
 	Collision = CreateDefaultSubobject<USphereComponent>(TEXT("Collision"));
 	Collision->InitSphereRadius(12.0f);
@@ -47,6 +49,9 @@ ADanmakuBullet::ADanmakuBullet()
 void ADanmakuBullet::BeginPlay()
 {
 	Super::BeginPlay();
+
+	SpawnLocation = GetActorLocation();
+	SetActorTickEnabled(MaxRange > 0.0f);
 
 	if (BulletMesh)
 	{
@@ -85,6 +90,27 @@ void ADanmakuBullet::InitBullet(const FVector& InDirection, float InSpeed, float
 		ProjectileMovement->Velocity = MoveDirection * Speed;
 	}
 	SetLifeSpan(LifeSeconds);
+
+	// 射程制限が有効なら発射位置から距離を測って破棄する
+	if (MaxRange > 0.0f)
+	{
+		SpawnLocation = GetActorLocation();
+		SetActorTickEnabled(true);
+	}
+	else
+	{
+		SetActorTickEnabled(false);
+	}
+}
+
+void ADanmakuBullet::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+
+	if (MaxRange > 0.0f && FVector::DistSquared(GetActorLocation(), SpawnLocation) > FMath::Square(MaxRange))
+	{
+		Destroy();
+	}
 }
 
 void ADanmakuBullet::OnSphereOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor, UPrimitiveComponent* OtherComp,

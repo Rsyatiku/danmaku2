@@ -73,7 +73,7 @@ public:
 	FVector GetMuzzleLocation() const;
 
 	UFUNCTION(BlueprintCallable, Category = "Danmaku|Boss")
-	ADanmakuBullet* SpawnBullet(const FVector& Direction, float Speed, float Damage);
+	ADanmakuBullet* SpawnBullet(const FVector& Direction, float Speed, float Damage, float MaxRange = 0.0f);
 
 	UFUNCTION(BlueprintCallable, Category = "Danmaku|Boss")
 	ADanmakuLaser* SpawnLaser(const FVector& Direction, float ChargeTime, float FireTime,
