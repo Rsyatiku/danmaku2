@@ -8,6 +8,7 @@
 #include "Boss/Attacks/DanmakuAttackLargeRing.h"
 #include "Boss/Attacks/DanmakuAttackLaser.h"
 #include "Boss/Attacks/DanmakuAttackSpiral.h"
+#include "Boss/Attacks/DanmakuAttackSpecialSpiral.h"
 #include "Boss/DanmakuBoss.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
@@ -15,6 +16,7 @@
 #include "Projectile/DanmakuBullet.h"
 #include "TimerManager.h"
 #include "UObject/UObjectGlobals.h"
+#include "World/DanmakuMagicCircle.h"
 
 UDanmakuAttackComponent::UDanmakuAttackComponent()
 {
@@ -59,6 +61,9 @@ UDanmakuAttackComponent::UDanmakuAttackComponent()
 	LargeRingTemplate = CreateDefaultSubobject<UDanmakuAttackLargeRing>(TEXT("LargeRingTemplate"));
 	LaserTemplate = CreateDefaultSubobject<UDanmakuAttackLaser>(TEXT("LaserTemplate"));
 	SpiralTemplate = CreateDefaultSubobject<UDanmakuAttackSpiral>(TEXT("SpiralTemplate"));
+	SpecialSpiralTemplate = CreateDefaultSubobject<UDanmakuAttackSpecialSpiral>(TEXT("SpecialSpiralTemplate"));
+
+	MagicCircleClass = ADanmakuMagicCircle::StaticClass();
 }
 
 void UDanmakuAttackComponent::BeginPlay()
@@ -348,6 +353,12 @@ void UDanmakuAttackComponent::EnsureDefaultPhases()
 	Phase2.EnterAtHPPercent = 0.70f;
 	Phase2.CycleDuration = 12.0f;
 	Phase2.RestTime = 3.0f;
+	// 移行直後に特殊攻撃（螺旋＋湾曲）を2回行ってから通常弾幕へ
+	Phase2.bSpecialSequence = true;
+	Phase2.MaxSpecialAttackCount = 2;
+	Phase2.SpecialAttackDelay = 1.2f;
+	Phase2.SpecialAttackInterval = 0.8f;
+	Phase2.SpecialAttackTemplates.Add(SpecialSpiralTemplate);
 	AddEntry(Phase2, DiagonalTemplate, 0.0f);
 	AddEntry(Phase2, CircleTemplate, 3.0f);
 	AddEntry(Phase2, GridWideTemplate, 6.0f);
@@ -503,7 +514,23 @@ void UDanmakuAttackComponent::TransitionToPhase(int32 NewPhaseIndex, bool bForce
 		return;
 	}
 
-	if (PhaseTransitionPause > 0.0f)
+	// 第二形態の特殊攻撃シーケンスは一度だけ開始する
+	const FDanmakuPhaseConfig& Phase = Phases[CurrentPhaseIndex];
+	const bool bRunSpecial = Phase.bSpecialSequence && !bHasStartedSecondPhase;
+	if (bRunSpecial)
+	{
+		bHasStartedSecondPhase = true;
+		if (PhaseTransitionPause > 0.0f)
+		{
+			World->GetTimerManager().SetTimer(PhasePauseTimer, this,
+				&UDanmakuAttackComponent::StartSpecialSequence, PhaseTransitionPause, false);
+		}
+		else
+		{
+			StartSpecialSequence();
+		}
+	}
+	else if (PhaseTransitionPause > 0.0f)
 	{
 		World->GetTimerManager().SetTimer(PhasePauseTimer, this,
 			&UDanmakuAttackComponent::StartCurrentPhaseSchedule, PhaseTransitionPause, false);
@@ -511,6 +538,136 @@ void UDanmakuAttackComponent::TransitionToPhase(int32 NewPhaseIndex, bool bForce
 	else
 	{
 		StartCurrentPhaseSchedule();
+	}
+}
+
+void UDanmakuAttackComponent::StartSpecialSequence()
+{
+	if (!bPhaseSystemActive || !Phases.IsValidIndex(CurrentPhaseIndex))
+	{
+		return;
+	}
+
+	ADanmakuBoss* Boss = GetBoss();
+	UWorld* World = GetWorld();
+	if (!Boss || !World)
+	{
+		return;
+	}
+
+	bSpecialSequenceActive = true;
+	SpecialAttackCount = 0;
+
+	// ボスの足元に赤い魔法陣を表示
+	if (!ActiveMagicCircle)
+	{
+		FActorSpawnParameters Params;
+		Params.Owner = Boss;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		const FVector Location = Boss->GetActorLocation() - FVector(0.0f, 0.0f, 140.0f);
+		UClass* ClassToSpawn = MagicCircleClass ? MagicCircleClass.Get() : ADanmakuMagicCircle::StaticClass();
+		ActiveMagicCircle = World->SpawnActor<ADanmakuMagicCircle>(
+			ClassToSpawn, Location, FRotator::ZeroRotator, Params);
+	}
+
+	UE_LOG(LogTemp, Warning, TEXT("Special attack sequence start (%s)"), *GetCurrentPhaseName());
+
+	const FDanmakuPhaseConfig& Phase = Phases[CurrentPhaseIndex];
+	World->GetTimerManager().SetTimer(SpecialTimer, this,
+		&UDanmakuAttackComponent::StartSpecialAttack, FMath::Max(0.05f, Phase.SpecialAttackDelay), false);
+}
+
+void UDanmakuAttackComponent::StartSpecialAttack()
+{
+	if (!bSpecialSequenceActive || !Phases.IsValidIndex(CurrentPhaseIndex))
+	{
+		return;
+	}
+
+	ADanmakuBoss* Boss = GetBoss();
+	UWorld* World = GetWorld();
+	const FDanmakuPhaseConfig& Phase = Phases[CurrentPhaseIndex];
+	if (!Boss || !World || Phase.SpecialAttackTemplates.Num() == 0)
+	{
+		FinishSpecialAttack();
+		return;
+	}
+
+	UDanmakuAttackBase* Template = Phase.SpecialAttackTemplates[SpecialAttackCount % Phase.SpecialAttackTemplates.Num()];
+	UDanmakuAttackBase* Clone = Template ? DuplicateObject<UDanmakuAttackBase>(Template, this) : nullptr;
+	if (!Clone)
+	{
+		FinishSpecialAttack();
+		return;
+	}
+
+	ManagedAttacks.Add(Clone);
+	ActiveSpecialAttack = Clone;
+	Clone->BeginAttack(Boss);
+
+	UE_LOG(LogTemp, Warning, TEXT("Special attack %d/%d start: %s"),
+		SpecialAttackCount + 1, Phase.MaxSpecialAttackCount, *Clone->GetAttackName());
+
+	World->GetTimerManager().SetTimer(SpecialTimer, this,
+		&UDanmakuAttackComponent::FinishSpecialAttack, FMath::Max(0.1f, Clone->GetDuration()), false);
+}
+
+void UDanmakuAttackComponent::FinishSpecialAttack()
+{
+	if (!bSpecialSequenceActive || !Phases.IsValidIndex(CurrentPhaseIndex))
+	{
+		return;
+	}
+
+	if (ActiveSpecialAttack)
+	{
+		ActiveSpecialAttack->EndAttack();
+		ManagedAttacks.Remove(ActiveSpecialAttack);
+		ActiveSpecialAttack = nullptr;
+	}
+
+	// シーケンスが完全に終わった時点で回数を加算（二重加算しない）
+	++SpecialAttackCount;
+
+	const FDanmakuPhaseConfig& Phase = Phases[CurrentPhaseIndex];
+	UE_LOG(LogTemp, Warning, TEXT("Special attack finished: %d/%d"), SpecialAttackCount, Phase.MaxSpecialAttackCount);
+
+	if (SpecialAttackCount < Phase.MaxSpecialAttackCount)
+	{
+		if (UWorld* World = GetWorld())
+		{
+			World->GetTimerManager().SetTimer(SpecialTimer, this,
+				&UDanmakuAttackComponent::StartSpecialAttack, FMath::Max(0.05f, Phase.SpecialAttackInterval), false);
+		}
+	}
+	else
+	{
+		// 規定回数を完了 → 魔法陣を消して通常攻撃へ
+		StopSpecialSequence();
+		StartCurrentPhaseSchedule();
+	}
+}
+
+void UDanmakuAttackComponent::StopSpecialSequence()
+{
+	bSpecialSequenceActive = false;
+
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(SpecialTimer);
+	}
+
+	if (ActiveSpecialAttack)
+	{
+		ActiveSpecialAttack->EndAttack();
+		ManagedAttacks.Remove(ActiveSpecialAttack);
+		ActiveSpecialAttack = nullptr;
+	}
+
+	if (ActiveMagicCircle)
+	{
+		ActiveMagicCircle->Destroy();
+		ActiveMagicCircle = nullptr;
 	}
 }
 
@@ -663,6 +820,8 @@ void UDanmakuAttackComponent::FinishManagedAttack(UDanmakuAttackBase* Attack)
 
 void UDanmakuAttackComponent::StopAllManagedAttacks()
 {
+	StopSpecialSequence();
+
 	if (UWorld* World = GetWorld())
 	{
 		for (TPair<UDanmakuAttackBase*, FTimerHandle>& Pair : ActiveAttackTimers)
@@ -690,6 +849,7 @@ void UDanmakuAttackComponent::ClearPhaseTimers()
 		FTimerManager& TimerManager = World->GetTimerManager();
 		TimerManager.ClearTimer(CycleTimer);
 		TimerManager.ClearTimer(PhasePauseTimer);
+		TimerManager.ClearTimer(SpecialTimer);
 		for (FTimerHandle& Handle : ScheduleTimers)
 		{
 			TimerManager.ClearTimer(Handle);
@@ -753,7 +913,8 @@ void UDanmakuAttackComponent::TickComponent(float DeltaTime, ELevelTick TickType
 				Boss->GetCurrentHP(), Boss->GetMaxHP(), CurrentPhaseIndex + 1, *GetCurrentPhaseName(),
 				Boss->IsDefeated() ? TEXT("YES") : TEXT("NO")));
 		GEngine->AddOnScreenDebugMessage(102, 0.3f, FColor::Green,
-			FString::Printf(TEXT("[Danmaku] Active: %s   Bullets: %d"),
-				ActiveNames.IsEmpty() ? TEXT("-") : *ActiveNames, BulletCount));
+			FString::Printf(TEXT("[Danmaku] Active: %s   Bullets: %d   Special: %s (%d)"),
+				ActiveNames.IsEmpty() ? TEXT("-") : *ActiveNames, BulletCount,
+				bSpecialSequenceActive ? TEXT("ON") : TEXT("off"), SpecialAttackCount));
 	}
 }

@@ -32,6 +32,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Danmaku|Bullet")
 	void ApplyBulletStyle(FLinearColor InColor, float MeshScale = 0.0f, float CollisionRadius = 0.0f);
 
+	/** メッシュを非等方に拡縮する（針状・槍状の弾を作る）。 */
+	UFUNCTION(BlueprintCallable, Category = "Danmaku|Bullet")
+	void ApplyBulletShape(const FVector& MeshScale);
+
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Bullet")
 	float Speed = 800.0f;
 

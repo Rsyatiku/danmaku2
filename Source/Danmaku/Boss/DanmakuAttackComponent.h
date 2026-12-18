@@ -5,6 +5,7 @@
 #include "DanmakuAttackComponent.generated.h"
 
 class ADanmakuBoss;
+class ADanmakuMagicCircle;
 class UDanmakuAttackBase;
 
 /** 弾幕スケジュールの1項目。 */
@@ -53,6 +54,26 @@ struct FDanmakuPhaseConfig
 	/** 1周後の休止時間（秒）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Phase")
 	float RestTime = 3.0f;
+
+	/** 段階開始時に特殊攻撃シーケンスを再生してから通常スケジュールへ移る。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Phase")
+	bool bSpecialSequence = false;
+
+	/** 特殊攻撃を実行する最大回数。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Phase")
+	int32 MaxSpecialAttackCount = 2;
+
+	/** 特殊攻撃のテンプレート（回数分繰り返し使用）。 */
+	UPROPERTY(EditAnywhere, Instanced, BlueprintReadWrite, Category = "Danmaku|Phase")
+	TArray<TObjectPtr<UDanmakuAttackBase>> SpecialAttackTemplates;
+
+	/** 魔法陣表示から1回目の攻撃開始までのチャージ時間（秒）。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Phase")
+	float SpecialAttackDelay = 1.2f;
+
+	/** 1回目終了から2回目開始までの待機（秒）。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Phase")
+	float SpecialAttackInterval = 0.8f;
 };
 
 /**
@@ -145,6 +166,21 @@ public:
 	UPROPERTY(EditAnywhere, Instanced, BlueprintReadWrite, Category = "Danmaku|Templates")
 	TObjectPtr<UDanmakuAttackBase> SpiralTemplate;
 
+	/** 第二形態の特殊攻撃（螺旋＋湾曲）。 */
+	UPROPERTY(EditAnywhere, Instanced, BlueprintReadWrite, Category = "Danmaku|Templates")
+	TObjectPtr<UDanmakuAttackBase> SpecialSpiralTemplate;
+
+	/** 特殊攻撃のチャージ演出に使う魔法陣クラス。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Phase")
+	TSubclassOf<ADanmakuMagicCircle> MagicCircleClass;
+
+	/** 現在の特殊攻撃の実行回数（シーケンス終了ごとに加算）。 */
+	UPROPERTY(BlueprintReadOnly, Category = "Danmaku|Phase")
+	int32 SpecialAttackCount = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Danmaku|Phase")
+	bool bSpecialSequenceActive = false;
+
 	// ==== API ====
 	UFUNCTION(BlueprintCallable, Category = "Danmaku|Attack")
 	void StartAttackLoop();
@@ -197,6 +233,18 @@ protected:
 	UFUNCTION()
 	void RepeatPhaseSchedule();
 
+	/** 特殊攻撃シーケンスを開始する（魔法陣の表示を含む）。 */
+	UFUNCTION()
+	void StartSpecialSequence();
+
+	/** 特殊攻撃を1回実行する。 */
+	UFUNCTION()
+	void StartSpecialAttack();
+
+	/** 特殊攻撃1回の終了処理。回数を加算して次を判定する。 */
+	UFUNCTION()
+	void FinishSpecialAttack();
+
 	void EnsureDefaultAttacks();
 	void EnsureDefaultPhases();
 
@@ -207,6 +255,7 @@ protected:
 	void StartManagedAttack(UDanmakuAttackBase* Attack);
 	void FinishManagedAttack(UDanmakuAttackBase* Attack);
 	void StopAllManagedAttacks();
+	void StopSpecialSequence();
 	void NotifyPhaseChanged();
 
 	/** 重み付きで次に実行する攻撃のインデックスを選ぶ。 */
@@ -223,14 +272,26 @@ protected:
 	UPROPERTY()
 	TArray<TObjectPtr<UDanmakuAttackBase>> ManagedAttacks;
 
+	/** 実行中の特殊攻撃。 */
+	UPROPERTY()
+	TObjectPtr<UDanmakuAttackBase> ActiveSpecialAttack;
+
+	/** 表示中の魔法陣。 */
+	UPROPERTY()
+	TObjectPtr<ADanmakuMagicCircle> ActiveMagicCircle;
+
 	FTimerHandle AttackTimer;
 	FTimerHandle WaitTimer;
 	FTimerHandle CycleTimer;
 	FTimerHandle PhasePauseTimer;
+	FTimerHandle SpecialTimer;
 
 	TArray<FTimerHandle> ScheduleTimers;
 	TMap<UDanmakuAttackBase*, FTimerHandle> ActiveAttackTimers;
 
 	bool bPhaseSystemActive = false;
 	float DebugAccum = 0.0f;
+
+	/** 第二形態の特殊攻撃シーケンスを開始済みか（二重実行防止）。 */
+	bool bHasStartedSecondPhase = false;
 };

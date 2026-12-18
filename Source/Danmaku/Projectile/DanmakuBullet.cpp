@@ -126,6 +126,14 @@ void ADanmakuBullet::ApplyBulletStyle(FLinearColor InColor, float MeshScale, flo
 	}
 }
 
+void ADanmakuBullet::ApplyBulletShape(const FVector& MeshScale)
+{
+	if (BulletMesh)
+	{
+		BulletMesh->SetRelativeScale3D(MeshScale);
+	}
+}
+
 void ADanmakuBullet::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
