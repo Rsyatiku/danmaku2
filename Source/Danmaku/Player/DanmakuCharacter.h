@@ -50,11 +50,11 @@ public:
 
 	// ==== カメラ設定 ====
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Camera")
-	float ViewDistance = 1500.0f;
+	float ViewDistance = 2200.0f;
 
-	/** 見下ろし角度（Pitch）。-38 で奥行きを確認しやすい斜め視点。 */
+	/** 見下ろし角度（Pitch）。-90 で真上からの見下ろし視点。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Camera")
-	FRotator ViewAngle = FRotator(-38.0f, 0.0f, 0.0f);
+	FRotator ViewAngle = FRotator(-90.0f, 0.0f, 0.0f);
 
 	/** カメラがプレイヤーを滑らかに追従する（バネのような遅れ）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Camera")
@@ -214,7 +214,7 @@ public:
 	float BombLaserDuration = 3.0f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Bomb")
-	float BombLaserLength = 5000.0f;
+	float BombLaserLength = 3000.0f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Bomb")
 	float BombLaserWidth = 150.0f;
