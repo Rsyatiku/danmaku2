@@ -3,15 +3,18 @@
 #include "Boss/DanmakuBoss.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "Engine/Engine.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/SpringArmComponent.h"
+#include "HAL/PlatformTime.h"
 #include "InputActionValue.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -19,10 +22,12 @@
 #include "Projectile/DanmakuHomingBullet.h"
 #include "TimerManager.h"
 #include "UObject/ConstructorHelpers.h"
+#include "World/DanmakuAfterimage.h"
 
 ADanmakuCharacter::ADanmakuCharacter()
 {
-	PrimaryActorTick.bCanEverTick = false;
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bStartWithTickEnabled = false;
 
 	// 見下ろし視点なのでコントローラ回転は使わない
 	bUseControllerRotationPitch = false;
@@ -72,6 +77,15 @@ ADanmakuCharacter::ADanmakuCharacter()
 		BodyMesh->SetRelativeLocation(FVector::ZeroVector);
 		BodyMesh->SetRelativeScale3D(FVector(0.4f));
 	}
+
+	// サンデヴィスタン中のオーラ用ライト（通常は非表示）
+	SandevistanAuraLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("SandevistanAuraLight"));
+	SandevistanAuraLight->SetupAttachment(RootComponent);
+	SandevistanAuraLight->SetMobility(EComponentMobility::Movable);
+	SandevistanAuraLight->SetVisibility(false);
+	SandevistanAuraLight->SetLightColor(FLinearColor(1.0f, 0.8f, 0.15f));
+	SandevistanAuraLight->SetAttenuationRadius(1200.0f);
+	SandevistanAuraLight->SetIntensity(8000.0f);
 }
 
 void ADanmakuCharacter::BeginPlay()
@@ -79,6 +93,7 @@ void ADanmakuCharacter::BeginPlay()
 	Super::BeginPlay();
 	CurrentHP = MaxHP;
 	BombReadyTime = 0.0f;
+	SetActorTickEnabled(false);
 	ApplyPlayerVisual();
 	AddDefaultMappingContext();
 	ApplyCameraSettings();
@@ -139,9 +154,20 @@ void ADanmakuCharacter::UpdatePlayerVisualColor()
 		return;
 	}
 
-	// 無敵中（被弾後の無敵時間・ボム発動中）は金色、それ以外は青色に発光
-	const bool bIsInvincible = bInvincible || bBombActive;
-	const FLinearColor PlayerColor = bIsInvincible ? InvincibleGlowColor : PlayerGlowColor;
+	// サンデヴィスタン中は黄色、無敵中は金色、それ以外は青色に発光
+	FLinearColor PlayerColor;
+	if (bSandevistanActive)
+	{
+		PlayerColor = SandevistanGlowColor;
+	}
+	else if (bInvincible || bBombActive)
+	{
+		PlayerColor = InvincibleGlowColor;
+	}
+	else
+	{
+		PlayerColor = PlayerGlowColor;
+	}
 
 	BodyMID->SetVectorParameterValue(TEXT("Color"), PlayerColor);
 	BodyMID->SetVectorParameterValue(TEXT("BaseColor"), PlayerColor);
@@ -267,14 +293,24 @@ void ADanmakuCharacter::UpdateMoveSpeed()
 
 void ADanmakuCharacter::StartSlow(const FInputActionValue& Value)
 {
+	// 短押し判定用に押下時刻を記録（長押しは従来どおり低速移動）
+	SlowPressRealTime = FPlatformTime::Seconds();
 	bIsSlow = true;
 	UpdateMoveSpeed();
 }
 
 void ADanmakuCharacter::StopSlow(const FInputActionValue& Value)
 {
+	const bool bTap = (FPlatformTime::Seconds() - SlowPressRealTime) <= SandevistanTapMaxDuration;
+
 	bIsSlow = false;
 	UpdateMoveSpeed();
+
+	// Ctrl を素早く離したときだけサンデヴィスタンを発動する
+	if (bTap)
+	{
+		ActivateSandevistan();
+	}
 }
 
 void ADanmakuCharacter::StartDash(const FInputActionValue& Value)
@@ -301,7 +337,8 @@ void ADanmakuCharacter::DoJumpEnd(const FInputActionValue& Value)
 
 float ADanmakuCharacter::TakeDamage(float DamageAmount, FDamageEvent const& DamageEvent, AController* EventInstigator, AActor* DamageCauser)
 {
-	if (bDead || bInvincible || bBombActive || DamageAmount <= 0.0f)
+	// サンデヴィスタン中は完全無敵（既存の無敵・ボム無敵に加えて判定）
+	if (bDead || bInvincible || bBombActive || bSandevistanActive || DamageAmount <= 0.0f)
 	{
 		return 0.0f;
 	}
@@ -322,6 +359,8 @@ float ADanmakuCharacter::TakeDamage(float DamageAmount, FDamageEvent const& Dama
 	if (CurrentHP <= 0.0f)
 	{
 		bDead = true;
+		// 発動中に死亡した場合は時間倍率などを必ず元に戻す
+		EndSandevistan();
 		if (UCharacterMovementComponent* MoveComp = GetCharacterMovement())
 		{
 			MoveComp->DisableMovement();
@@ -348,9 +387,12 @@ void ADanmakuCharacter::StartFire()
 		return;
 	}
 
-	// 1発目は即時、以降は FireInterval ごと
+	// 1発目は即時、以降は FireInterval ごと。
+	// サンデヴィスタン中は世界が遅いので、実時間で同じ連射速度になるよう間隔を補正する。
+	const float Slow = FMath::Clamp(TimeSlowMultiplier, 0.05f, 1.0f);
+	const float Interval = bSandevistanActive ? FireInterval * Slow : FireInterval;
 	FireOneShot();
-	GetWorldTimerManager().SetTimer(FireTimer, this, &ADanmakuCharacter::FireOneShot, FireInterval, true);
+	GetWorldTimerManager().SetTimer(FireTimer, this, &ADanmakuCharacter::FireOneShot, FMath::Max(0.005f, Interval), true);
 }
 
 void ADanmakuCharacter::StopFire()
@@ -390,8 +432,234 @@ void ADanmakuCharacter::FireOneShot()
 	if (Bullet)
 	{
 		Bullet->InitHomingBullet(Target, BulletSpeed, BulletDamage, HomingStrength, HomingRange, this);
+
+		// サンデヴィスタン中でも自弾は通常速度で飛ぶように補正する
+		if (bSandevistanActive)
+		{
+			Bullet->CustomTimeDilation = 1.0f / FMath::Clamp(TimeSlowMultiplier, 0.05f, 1.0f);
+		}
 		++ShotsFired;
 	}
+}
+
+// =====================================================================
+// サンデヴィスタン（時間加速能力）
+// =====================================================================
+
+void ADanmakuCharacter::ActivateSandevistan()
+{
+	// 発動中は再発動しない（効果時間は延長されない）
+	if (bSandevistanActive || bDead)
+	{
+		return;
+	}
+
+	const double Now = FPlatformTime::Seconds();
+	if (SandevistanCooldown > 0.0f && Now < SandevistanReadyRealTime)
+	{
+		return;
+	}
+
+	bSandevistanActive = true;
+	SandevistanStartRealTime = Now;
+	LastAfterimageRealTime = Now;
+	LastAfterimageLocation = GetActorLocation();
+	AfterimageHue = 0.0f;
+
+	const float Slow = FMath::Clamp(TimeSlowMultiplier, 0.05f, 1.0f);
+
+	// 世界だけを低速化し、プレイヤーは CustomTimeDilation で相殺して通常速度を維持する
+	SavedGlobalTimeDilation = UGameplayStatics::GetGlobalTimeDilation(this);
+	UGameplayStatics::SetGlobalTimeDilation(this, SavedGlobalTimeDilation * Slow);
+	CustomTimeDilation = 1.0f / Slow;
+
+	// 射撃レート・自弾も実時間で通常どおりになるよう補正
+	RescaleFireTimer(Slow);
+	ApplySandevistanToPlayerAttacks(1.0f / Slow);
+
+	if (SandevistanAuraLight)
+	{
+		SandevistanAuraLight->SetVisibility(true);
+	}
+
+	SetActorTickEnabled(true);
+	UpdatePlayerVisualColor();
+
+	UE_LOG(LogTemp, Log, TEXT("Sandevistan activated (time %.2f, duration %.1fs)"), Slow, SandevistanDuration);
+}
+
+void ADanmakuCharacter::EndSandevistan()
+{
+	if (!bSandevistanActive)
+	{
+		return;
+	}
+
+	bSandevistanActive = false;
+	SandevistanEndRealTime = FPlatformTime::Seconds();
+	SandevistanReadyRealTime = SandevistanEndRealTime + FMath::Max(0.0f, SandevistanCooldown);
+
+	// 時間倍率を確実に元へ戻す
+	UGameplayStatics::SetGlobalTimeDilation(this, SavedGlobalTimeDilation);
+	CustomTimeDilation = 1.0f;
+
+	RescaleFireTimer(1.0f);
+	ApplySandevistanToPlayerAttacks(1.0f);
+
+	if (SandevistanAuraLight)
+	{
+		SandevistanAuraLight->SetVisibility(false);
+	}
+
+	SetActorTickEnabled(false);
+	UpdatePlayerVisualColor();
+
+	UE_LOG(LogTemp, Log, TEXT("Sandevistan ended"));
+}
+
+void ADanmakuCharacter::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+
+	if (!bSandevistanActive)
+	{
+		return;
+	}
+
+	if (bDead)
+	{
+		EndSandevistan();
+		return;
+	}
+
+	// 実時間（時間低速化の影響を受けない）で発動時間を管理する
+	const double Now = FPlatformTime::Seconds();
+	if (Now - SandevistanStartRealTime >= SandevistanDuration)
+	{
+		EndSandevistan();
+		return;
+	}
+
+	// 移動距離ベースで残像を生成（高速移動時も間隔が自然に広がる）
+	const FVector Location = GetActorLocation();
+	const float Speed = GetVelocity().Size2D();
+	if (Speed > 100.0f
+		&& FVector::Dist2D(Location, LastAfterimageLocation) >= AfterimageDistance
+		&& (Now - LastAfterimageRealTime) >= AfterimageInterval)
+	{
+		LastAfterimageRealTime = Now;
+		LastAfterimageLocation = Location;
+		SpawnAfterimage();
+	}
+
+	UpdateSandevistanAura();
+}
+
+void ADanmakuCharacter::SpawnAfterimage()
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	// 消えた残像の参照を掃除し、上限を超えないようにする
+	ActiveAfterimages.RemoveAll([](const TWeakObjectPtr<ADanmakuAfterimage>& Item)
+	{
+		return !Item.IsValid();
+	});
+	if (ActiveAfterimages.Num() >= MaxAfterimages)
+	{
+		return;
+	}
+
+	// 赤・橙・黄・緑・青・紫を循環
+	AfterimageHue = FMath::Fmod(AfterimageHue + 47.0f, 360.0f);
+	const FLinearColor Rainbow = FLinearColor::MakeFromHSV8(
+		static_cast<uint8>(AfterimageHue / 360.0f * 255.0f), 255, 255);
+
+	FActorSpawnParameters Params;
+	Params.Owner = this;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+
+	UClass* ClassToSpawn = AfterimageClass ? AfterimageClass.Get() : ADanmakuAfterimage::StaticClass();
+	ADanmakuAfterimage* Afterimage = World->SpawnActor<ADanmakuAfterimage>(
+		ClassToSpawn, GetActorLocation(), FRotator::ZeroRotator, Params);
+	if (Afterimage)
+	{
+		Afterimage->InitAfterimage(Rainbow * AfterimageBrightness, AfterimageLifetime, 0.4f);
+		ActiveAfterimages.Add(Afterimage);
+	}
+}
+
+void ADanmakuCharacter::ApplySandevistanToPlayerAttacks(float CustomDilation)
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	for (TActorIterator<ADanmakuHomingBullet> It(World); It; ++It)
+	{
+		ADanmakuHomingBullet* Bullet = *It;
+		if (Bullet && Bullet->GetOwner() == this)
+		{
+			Bullet->CustomTimeDilation = CustomDilation;
+		}
+	}
+}
+
+void ADanmakuCharacter::RescaleFireTimer(float Scale)
+{
+	if (!GetWorldTimerManager().IsTimerActive(FireTimer))
+	{
+		return;
+	}
+
+	GetWorldTimerManager().ClearTimer(FireTimer);
+	GetWorldTimerManager().SetTimer(FireTimer, this, &ADanmakuCharacter::FireOneShot,
+		FMath::Max(0.005f, FireInterval * Scale), true);
+}
+
+void ADanmakuCharacter::UpdateSandevistanAura()
+{
+	if (!SandevistanAuraLight)
+	{
+		return;
+	}
+	const float Pulse = 0.5f + 0.5f * FMath::Sin(static_cast<float>(FPlatformTime::Seconds()) * 18.0f);
+	SandevistanAuraLight->SetIntensity(FMath::Lerp(5000.0f, 11000.0f, Pulse));
+}
+
+float ADanmakuCharacter::GetSandevistanRemaining() const
+{
+	if (!bSandevistanActive)
+	{
+		return 0.0f;
+	}
+	return FMath::Max(0.0f,
+		SandevistanDuration - static_cast<float>(FPlatformTime::Seconds() - SandevistanStartRealTime));
+}
+
+float ADanmakuCharacter::GetSandevistanFlashAlpha() const
+{
+	const double Now = FPlatformTime::Seconds();
+	float Alpha = 0.0f;
+	if (bSandevistanActive)
+	{
+		Alpha = FMath::Max(Alpha,
+			0.45f * FMath::Exp(-static_cast<float>(Now - SandevistanStartRealTime) * 9.0f));
+	}
+	if (SandevistanEndRealTime > 0.0)
+	{
+		const float SinceEnd = static_cast<float>(Now - SandevistanEndRealTime);
+		if (SinceEnd < 1.0f)
+		{
+			Alpha = FMath::Max(Alpha, 0.3f * FMath::Exp(-SinceEnd * 9.0f));
+		}
+	}
+	return FMath::Clamp(Alpha, 0.0f, 0.5f);
 }
 
 ADanmakuBoss* ADanmakuCharacter::FindNearestEnemy() const
@@ -501,6 +769,14 @@ void ADanmakuCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	GetWorldTimerManager().ClearTimer(FireTimer);
 	GetWorldTimerManager().ClearTimer(BombTimer);
+
+	// 発動中に終了・リスポーンした場合も時間倍率を必ず戻す
+	if (bSandevistanActive)
+	{
+		UGameplayStatics::SetGlobalTimeDilation(this, SavedGlobalTimeDilation);
+		CustomTimeDilation = 1.0f;
+		bSandevistanActive = false;
+	}
 
 	if (ActiveBombLaser.IsValid())
 	{

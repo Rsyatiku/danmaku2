@@ -18,8 +18,31 @@ void ADanmakuHUD::DrawHUD()
 		return;
 	}
 
+	DrawSandevistanOverlay();
 	DrawBossHP();
 	DrawPlayerStatus();
+}
+
+void ADanmakuHUD::DrawSandevistanOverlay()
+{
+	ADanmakuCharacter* Player = Cast<ADanmakuCharacter>(UGameplayStatics::GetPlayerCharacter(this, 0));
+	if (!Player)
+	{
+		return;
+	}
+
+	// 発動中は画面全体に薄い黄色の色調
+	if (Player->IsSandevistanActive())
+	{
+		DrawRect(FLinearColor(1.0f, 0.85f, 0.1f, 0.05f), 0.0f, 0.0f, Canvas->SizeX, Canvas->SizeY);
+	}
+
+	// 発動時・終了時の短いフラッシュ
+	const float Flash = Player->GetSandevistanFlashAlpha();
+	if (Flash > 0.0f)
+	{
+		DrawRect(FLinearColor(1.0f, 0.9f, 0.25f, Flash), 0.0f, 0.0f, Canvas->SizeX, Canvas->SizeY);
+	}
 }
 
 void ADanmakuHUD::DrawBossHP()

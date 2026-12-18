@@ -4,6 +4,7 @@
 #include "GameFramework/Character.h"
 #include "DanmakuCharacter.generated.h"
 
+class ADanmakuAfterimage;
 class ADanmakuBoss;
 class ADanmakuHomingBullet;
 class ADanmakuPlayerLaser;
@@ -11,6 +12,7 @@ class UCameraComponent;
 class UInputAction;
 class UMaterialInstanceDynamic;
 class UInputMappingContext;
+class UPointLightComponent;
 class USpringArmComponent;
 class UStaticMeshComponent;
 struct FInputActionValue;
@@ -77,6 +79,73 @@ public:
 	/** 無敵中の発光色（金）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Visual")
 	FLinearColor InvincibleGlowColor = FLinearColor(1.6f, 0.9f, 0.03f, 1.0f);
+
+	// ==== サンデヴィスタン（時間加速能力） ====
+	/** 発動中の時間倍率（0.2 = プレイヤー以外の世界が20%の速度）。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Sandevistan")
+	float TimeSlowMultiplier = 0.2f;
+
+	/** 発動時間（実時間・秒）。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Sandevistan")
+	float SandevistanDuration = 5.0f;
+
+	/** Ctrl をこの秒数以内に離したときだけ発動（長押しは従来の低速移動）。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Sandevistan")
+	float SandevistanTapMaxDuration = 0.25f;
+
+	/** 再発動までのクールダウン（実時間・秒。0でクールダウンなし）。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Sandevistan")
+	float SandevistanCooldown = 0.0f;
+
+	/** 発動中の発光色（黄）。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Sandevistan")
+	FLinearColor SandevistanGlowColor = FLinearColor(2.6f, 2.0f, 0.05f, 1.0f);
+
+	/** 残像アクターのクラス（BPで差し替え可能）。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Afterimage")
+	TSubclassOf<ADanmakuAfterimage> AfterimageClass;
+
+	/** 残像の色の鮮やかさ（HDR倍率）。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Afterimage")
+	float AfterimageBrightness = 3.0f;
+
+	/** 残像を出す最小間隔（実時間・秒）。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Afterimage")
+	float AfterimageInterval = 0.02f;
+
+	/** 残像を出す移動距離の間隔。速度が上がるほど自然に間隔が広がる。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Afterimage")
+	float AfterimageDistance = 55.0f;
+
+	/** 残像の寿命（実時間・秒）。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Afterimage")
+	float AfterimageLifetime = 0.45f;
+
+	/** 同時に存在できる残像の上限。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Afterimage")
+	int32 MaxAfterimages = 48;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Danmaku|Sandevistan")
+	bool bSandevistanActive = false;
+
+	/** 発動する。すでに発動中なら何もしない（時間は延長されない）。 */
+	UFUNCTION(BlueprintCallable, Category = "Danmaku|Sandevistan")
+	void ActivateSandevistan();
+
+	/** 発動を終了し、時間倍率・マテリアル・残像を元に戻す。 */
+	UFUNCTION(BlueprintCallable, Category = "Danmaku|Sandevistan")
+	void EndSandevistan();
+
+	UFUNCTION(BlueprintPure, Category = "Danmaku|Sandevistan")
+	bool IsSandevistanActive() const { return bSandevistanActive; }
+
+	/** 残り発動時間（実時間・秒）。 */
+	UFUNCTION(BlueprintPure, Category = "Danmaku|Sandevistan")
+	float GetSandevistanRemaining() const;
+
+	/** HUD用の発動フラッシュ強度（0〜0.5）。 */
+	UFUNCTION(BlueprintPure, Category = "Danmaku|Sandevistan")
+	float GetSandevistanFlashAlpha() const;
 
 	// ==== HP / ダメージ ====
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Health")
@@ -180,6 +249,7 @@ protected:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void OnConstruction(const FTransform& Transform) override;
+	virtual void Tick(float DeltaSeconds) override;
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 
 	void ApplyCameraSettings();
@@ -232,6 +302,32 @@ protected:
 private:
 	void FireOneShot();
 	void EndBomb();
+
+	// ==== サンデヴィスタン内部処理 ====
+	/** 残像を1枚生成する。 */
+	void SpawnAfterimage();
+
+	/** プレイヤーの弾・レーザーに時間倍率の補正を適用する。 */
+	void ApplySandevistanToPlayerAttacks(float CustomDilation);
+
+	/** 射撃タイマーの間隔を実時間基準に補正する（Scale=時間倍率）。 */
+	void RescaleFireTimer(float Scale);
+
+	/** 発動中のオーラライトを脈動させる。 */
+	void UpdateSandevistanAura();
+
+	UPROPERTY()
+	TObjectPtr<UPointLightComponent> SandevistanAuraLight;
+
+	TArray<TWeakObjectPtr<ADanmakuAfterimage>> ActiveAfterimages;
+	double SandevistanStartRealTime = 0.0;
+	double SandevistanEndRealTime = 0.0;
+	double SandevistanReadyRealTime = 0.0;
+	double SlowPressRealTime = 0.0;
+	double LastAfterimageRealTime = 0.0;
+	FVector LastAfterimageLocation = FVector::ZeroVector;
+	float AfterimageHue = 0.0f;
+	float SavedGlobalTimeDilation = 1.0f;
 
 	UPROPERTY()
 	TObjectPtr<UMaterialInstanceDynamic> BodyMID;

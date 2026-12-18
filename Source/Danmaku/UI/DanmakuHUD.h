@@ -26,6 +26,7 @@ public:
 protected:
 	void DrawBossHP();
 	void DrawPlayerStatus();
+	void DrawSandevistanOverlay();
 
 	/** 円形ゲージ用の白い円テクスチャを取得（初回生成してキャッシュ）。 */
 	UTexture2D* GetCircleTexture();
