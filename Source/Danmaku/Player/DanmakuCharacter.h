@@ -54,6 +54,14 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Camera")
 	FRotator ViewAngle = FRotator(-38.0f, 0.0f, 0.0f);
 
+	/** カメラがプレイヤーを滑らかに追従する（バネのような遅れ）。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Camera")
+	bool bEnableCameraFollowLag = true;
+
+	/** 追従の速さ。大きいほど機敏に、小さいほど遅れて追う。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Camera")
+	float CameraFollowLagSpeed = 10.0f;
+
 	// ==== 移動/ジャンプ設定 ====
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Movement")
 	float AirControl = 0.35f;
@@ -117,7 +125,7 @@ public:
 	float HomingStrength = 240.0f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Attack")
-	float HomingRange = 1500.0f;
+	float HomingRange = 3000.0f;
 
 	UPROPERTY(BlueprintReadOnly, Category = "Danmaku|Attack")
 	int32 ShotsFired = 0;

@@ -153,6 +153,11 @@ void ADanmakuCharacter::ApplyCameraSettings()
 	{
 		CameraBoom->TargetArmLength = ViewDistance;
 		CameraBoom->SetRelativeRotation(ViewAngle);
+
+		// 角度は固定のまま、位置だけをバネのように滑らかに追従させる
+		CameraBoom->bEnableCameraLag = bEnableCameraFollowLag;
+		CameraBoom->CameraLagSpeed = FMath::Max(0.1f, CameraFollowLagSpeed);
+		CameraBoom->bEnableCameraRotationLag = false;
 	}
 }
 
