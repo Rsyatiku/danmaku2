@@ -67,6 +67,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Boss")
 	float MuzzleOffset = 100.0f;
 
+	/** ボス本体の発光色（Unlit 発光マテリアルに適用）。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Boss")
+	FLinearColor BodyGlowColor = FLinearColor(2.2f, 0.012f, 0.006f, 1.0f);
+
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Danmaku|Boss")
 	TObjectPtr<UDanmakuAttackComponent> AttackComponent;
 

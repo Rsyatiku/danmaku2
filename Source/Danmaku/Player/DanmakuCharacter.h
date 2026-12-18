@@ -61,6 +61,15 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Movement")
 	float JumpVelocity = 600.0f;
 
+	// ==== 見た目 ====
+	/** 通常時の発光色（青）。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Visual")
+	FLinearColor PlayerGlowColor = FLinearColor(0.01f, 0.25f, 1.6f, 1.0f);
+
+	/** 無敵中の発光色（金）。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Visual")
+	FLinearColor InvincibleGlowColor = FLinearColor(1.6f, 0.9f, 0.03f, 1.0f);
+
 	// ==== HP / ダメージ ====
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Health")
 	float MaxHP = 100.0f;

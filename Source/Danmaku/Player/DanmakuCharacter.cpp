@@ -112,8 +112,17 @@ void ADanmakuCharacter::ApplyPlayerVisual()
 	BodyMesh->SetRelativeLocation(FVector::ZeroVector);
 	BodyMesh->SetRelativeScale3D(FVector(0.4f));
 
-	if (UMaterialInterface* BaseMaterial = BodyMesh->GetMaterial(0))
+	// 発光マテリアルを優先（無ければ既存マテリアル）
+	UMaterialInterface* BaseMaterial = LoadObject<UMaterialInterface>(nullptr,
+		TEXT("/Game/Danmaku/Materials/M_GlowUnlit.M_GlowUnlit"));
+	if (!BaseMaterial)
 	{
+		BaseMaterial = BodyMesh->GetMaterial(0);
+	}
+
+	if (BaseMaterial)
+	{
+		BodyMesh->SetMaterial(0, BaseMaterial);
 		BodyMID = UMaterialInstanceDynamic::Create(BaseMaterial, this);
 		if (BodyMID)
 		{
@@ -130,11 +139,9 @@ void ADanmakuCharacter::UpdatePlayerVisualColor()
 		return;
 	}
 
-	// 無敵中（被弾後の無敵時間・ボム発動中）は金色、それ以外は青色
+	// 無敵中（被弾後の無敵時間・ボム発動中）は金色、それ以外は青色に発光
 	const bool bIsInvincible = bInvincible || bBombActive;
-	const FLinearColor PlayerColor = bIsInvincible
-		? FLinearColor(1.0f, 0.75f, 0.05f, 1.0f)
-		: FLinearColor(0.1f, 0.6f, 1.0f, 1.0f);
+	const FLinearColor PlayerColor = bIsInvincible ? InvincibleGlowColor : PlayerGlowColor;
 
 	BodyMID->SetVectorParameterValue(TEXT("Color"), PlayerColor);
 	BodyMID->SetVectorParameterValue(TEXT("BaseColor"), PlayerColor);

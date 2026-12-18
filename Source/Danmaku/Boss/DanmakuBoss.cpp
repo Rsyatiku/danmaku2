@@ -6,6 +6,8 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
 #include "Player/DanmakuCharacter.h"
 #include "Projectile/DanmakuLargeBullet.h"
 #include "UObject/ConstructorHelpers.h"
@@ -51,6 +53,21 @@ void ADanmakuBoss::BeginPlay()
 
 	CurrentHP = MaxHP;
 	OnBossHealthChanged.Broadcast(CurrentHP, MaxHP);
+
+	// 本体を赤く発光させる（Unlit 発光マテリアル）
+	if (BodyMesh)
+	{
+		if (UMaterialInterface* GlowMaterial = LoadObject<UMaterialInterface>(nullptr,
+			TEXT("/Game/Danmaku/Materials/M_GlowUnlit.M_GlowUnlit")))
+		{
+			if (UMaterialInstanceDynamic* GlowMID = UMaterialInstanceDynamic::Create(GlowMaterial, this))
+			{
+				GlowMID->SetVectorParameterValue(TEXT("Color"), BodyGlowColor);
+				BodyMesh->SetMaterial(0, GlowMID);
+			}
+		}
+	}
+
 	UE_LOG(LogTemp, Log, TEXT("DanmakuBoss BeginPlay at %s (HP %.0f)"), *GetActorLocation().ToString(), CurrentHP);
 }
 
