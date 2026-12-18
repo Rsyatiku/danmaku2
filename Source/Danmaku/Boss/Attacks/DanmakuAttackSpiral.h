@@ -38,7 +38,7 @@ public:
 
 	/** 弾の最大飛距離。画面外に出た弾を破棄するために使う。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Spiral")
-	float BulletMaxRange = 1000.0f;
+	float BulletMaxRange = 4000.0f;
 
 	virtual void BeginAttack(ADanmakuBoss* InBoss) override;
 	virtual void ExecuteBurst() override;
