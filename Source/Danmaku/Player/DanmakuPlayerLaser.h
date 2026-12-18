@@ -69,6 +69,10 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Danmaku|PlayerLaser")
 	TObjectPtr<UStaticMeshComponent> BeamMesh;
 
+	// 外側のグロービーム（見た目を派手にする）
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Danmaku|PlayerLaser")
+	TObjectPtr<UStaticMeshComponent> OuterBeamMesh;
+
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Danmaku|PlayerLaser")
 	TObjectPtr<UBoxComponent> DamageBox;
 
@@ -79,10 +83,14 @@ protected:
 	TObjectPtr<UMaterialInstanceDynamic> BeamMID;
 
 	UPROPERTY()
+	TObjectPtr<UMaterialInstanceDynamic> OuterBeamMID;
+
+	UPROPERTY()
 	TObjectPtr<UMaterialInstanceDynamic> ChargeMID;
 
 	float RemainingDamage = 0.0f;
 	float DamagePerTick = 0.0f;
+	float FireElapsed = 0.0f;
 	bool bCharging = true;
 
 	FTimerHandle ChargeTimer;
