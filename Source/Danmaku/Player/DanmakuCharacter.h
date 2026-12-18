@@ -214,7 +214,7 @@ public:
 	float BombLaserDuration = 3.0f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Bomb")
-	float BombLaserLength = 3000.0f;
+	float BombLaserLength = 6000.0f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Bomb")
 	float BombLaserWidth = 150.0f;

@@ -33,7 +33,7 @@ public:
 	float FireTime = 3.0f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|PlayerLaser")
-	float Length = 2500.0f;
+	float Length = 5000.0f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|PlayerLaser")
 	float Width = 150.0f;

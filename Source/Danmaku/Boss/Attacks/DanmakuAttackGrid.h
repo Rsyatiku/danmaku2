@@ -19,7 +19,7 @@ public:
 
 	/** 横方向の弾数。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Grid")
-	int32 Columns = 12;
+	int32 Columns = 24;
 
 	/** 縦方向の弾数。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Grid")

@@ -52,6 +52,7 @@ UDanmakuAttackComponent::UDanmakuAttackComponent()
 	CircleTemplate = CreateDefaultSubobject<UDanmakuAttackCircle>(TEXT("CircleTemplate"));
 	LargeRingTemplate = CreateDefaultSubobject<UDanmakuAttackLargeRing>(TEXT("LargeRingTemplate"));
 	LaserTemplate = CreateDefaultSubobject<UDanmakuAttackLaser>(TEXT("LaserTemplate"));
+	SpiralTemplate = CreateDefaultSubobject<UDanmakuAttackSpiral>(TEXT("SpiralTemplate"));
 }
 
 void UDanmakuAttackComponent::BeginPlay()
@@ -309,6 +310,7 @@ void UDanmakuAttackComponent::EnsureDefaultPhases()
 	CircleTemplate = Resolve(CircleTemplate);
 	LargeRingTemplate = Resolve(LargeRingTemplate);
 	LaserTemplate = Resolve(LaserTemplate);
+	SpiralTemplate = Resolve(SpiralTemplate);
 
 	auto AddEntry = [](FDanmakuPhaseConfig& Phase, UDanmakuAttackBase* InTemplate, float Time)
 	{
@@ -329,6 +331,7 @@ void UDanmakuAttackComponent::EnsureDefaultPhases()
 	Phase1.CycleDuration = 9.0f;
 	Phase1.RestTime = 3.0f;
 	AddEntry(Phase1, GridTemplate, 0.0f);
+	AddEntry(Phase1, SpiralTemplate, 1.5f);
 	AddEntry(Phase1, FanTemplate, 3.0f);
 	AddEntry(Phase1, GridTemplate, 6.0f);
 	Phases.Add(Phase1);

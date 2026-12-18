@@ -138,6 +138,9 @@ public:
 	UPROPERTY(EditAnywhere, Instanced, BlueprintReadWrite, Category = "Danmaku|Templates")
 	TObjectPtr<UDanmakuAttackBase> LaserTemplate;
 
+	UPROPERTY(EditAnywhere, Instanced, BlueprintReadWrite, Category = "Danmaku|Templates")
+	TObjectPtr<UDanmakuAttackBase> SpiralTemplate;
+
 	// ==== API ====
 	UFUNCTION(BlueprintCallable, Category = "Danmaku|Attack")
 	void StartAttackLoop();
