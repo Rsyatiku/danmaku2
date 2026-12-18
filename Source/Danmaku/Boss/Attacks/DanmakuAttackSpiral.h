@@ -23,7 +23,7 @@ public:
 
 	/** 弾速（Unreal単位/秒）。低速ほど隙間が見やすい。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Spiral")
-	float BulletSpeed = 120.0f;
+	float BulletSpeed = 1600.0f;
 
 	/** 1回の発射で加算する回転角度（度）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Spiral")
