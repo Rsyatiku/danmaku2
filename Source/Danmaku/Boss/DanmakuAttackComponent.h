@@ -123,6 +123,10 @@ public:
 	UPROPERTY(EditAnywhere, Instanced, BlueprintReadWrite, Category = "Danmaku|Templates")
 	TObjectPtr<UDanmakuAttackBase> GridTemplate;
 
+	/** 横20列の格子（第二形態以降で使用）。 */
+	UPROPERTY(EditAnywhere, Instanced, BlueprintReadWrite, Category = "Danmaku|Templates")
+	TObjectPtr<UDanmakuAttackBase> GridWideTemplate;
+
 	UPROPERTY(EditAnywhere, Instanced, BlueprintReadWrite, Category = "Danmaku|Templates")
 	TObjectPtr<UDanmakuAttackBase> DiagonalTemplate;
 

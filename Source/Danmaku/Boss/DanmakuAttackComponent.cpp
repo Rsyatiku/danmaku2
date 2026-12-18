@@ -47,6 +47,12 @@ UDanmakuAttackComponent::UDanmakuAttackComponent()
 
 	// 段階スケジュール用テンプレート
 	GridTemplate = CreateDefaultSubobject<UDanmakuAttackGrid>(TEXT("GridTemplate"));
+	if (UDanmakuAttackGrid* WideGrid = CreateDefaultSubobject<UDanmakuAttackGrid>(TEXT("GridWideTemplate")))
+	{
+		// 第二形態以降は横20列の格子を使う
+		WideGrid->Columns = 20;
+		GridWideTemplate = WideGrid;
+	}
 	DiagonalTemplate = CreateDefaultSubobject<UDanmakuAttackDiagonal>(TEXT("DiagonalTemplate"));
 	FanTemplate = CreateDefaultSubobject<UDanmakuAttackFan>(TEXT("FanTemplate"));
 	CircleTemplate = CreateDefaultSubobject<UDanmakuAttackCircle>(TEXT("CircleTemplate"));
@@ -344,7 +350,7 @@ void UDanmakuAttackComponent::EnsureDefaultPhases()
 	Phase2.RestTime = 3.0f;
 	AddEntry(Phase2, DiagonalTemplate, 0.0f);
 	AddEntry(Phase2, CircleTemplate, 3.0f);
-	AddEntry(Phase2, GridTemplate, 6.0f);
+	AddEntry(Phase2, GridWideTemplate, 6.0f);
 	AddEntry(Phase2, DiagonalTemplate, 9.0f);
 	AddEntry(Phase2, CircleTemplate, 9.0f);
 	Phases.Add(Phase2);
@@ -368,13 +374,13 @@ void UDanmakuAttackComponent::EnsureDefaultPhases()
 	Phase4.EnterAtHPPercent = 0.25f;
 	Phase4.CycleDuration = 12.0f;
 	Phase4.RestTime = 2.0f;
-	AddEntry(Phase4, GridTemplate, 0.0f);
+	AddEntry(Phase4, GridWideTemplate, 0.0f);
 	AddEntry(Phase4, DiagonalTemplate, 2.0f);
 	AddEntry(Phase4, LargeRingTemplate, 4.0f);
 	AddEntry(Phase4, CircleTemplate, 6.0f);
 	AddEntry(Phase4, LaserTemplate, 8.0f);
 	// 複合攻撃: 全パターン同時
-	AddEntry(Phase4, GridTemplate, 10.0f);
+	AddEntry(Phase4, GridWideTemplate, 10.0f);
 	AddEntry(Phase4, DiagonalTemplate, 10.0f);
 	AddEntry(Phase4, FanTemplate, 10.0f);
 	AddEntry(Phase4, CircleTemplate, 10.0f);
