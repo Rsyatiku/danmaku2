@@ -306,10 +306,10 @@ void ADanmakuCharacter::StopSlow(const FInputActionValue& Value)
 	bIsSlow = false;
 	UpdateMoveSpeed();
 
-	// Ctrl を素早く離したときだけサンデヴィスタンを発動する
+	// Ctrl を素早く離したときだけサンデヴィスタンを発動/解除する
 	if (bTap)
 	{
-		ActivateSandevistan();
+		ToggleSandevistan();
 	}
 }
 
@@ -486,6 +486,19 @@ void ADanmakuCharacter::ActivateSandevistan()
 	UpdatePlayerVisualColor();
 
 	UE_LOG(LogTemp, Log, TEXT("Sandevistan activated (time %.2f, duration %.1fs)"), Slow, SandevistanDuration);
+}
+
+void ADanmakuCharacter::ToggleSandevistan()
+{
+	// 単押しで発動、発動中の単押しで解除
+	if (bSandevistanActive)
+	{
+		EndSandevistan();
+	}
+	else
+	{
+		ActivateSandevistan();
+	}
 }
 
 void ADanmakuCharacter::EndSandevistan()

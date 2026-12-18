@@ -132,6 +132,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Danmaku|Sandevistan")
 	void ActivateSandevistan();
 
+	/** 発動中なら解除、そうでなければ発動する（Ctrl短押しで呼ばれる）。 */
+	UFUNCTION(BlueprintCallable, Category = "Danmaku|Sandevistan")
+	void ToggleSandevistan();
+
 	/** 発動を終了し、時間倍率・マテリアル・残像を元に戻す。 */
 	UFUNCTION(BlueprintCallable, Category = "Danmaku|Sandevistan")
 	void EndSandevistan();
@@ -210,7 +214,7 @@ public:
 	float BombLaserDuration = 3.0f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Bomb")
-	float BombLaserLength = 2500.0f;
+	float BombLaserLength = 5000.0f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Bomb")
 	float BombLaserWidth = 150.0f;
