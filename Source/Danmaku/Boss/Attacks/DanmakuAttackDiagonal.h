@@ -19,10 +19,26 @@ public:
 
 	/** 1本の斜線あたりの弾数（列数）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Diagonal")
-	int32 Columns = 6;
+	int32 Columns = 1;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Diagonal")
 	float ColumnSpacing = 80.0f;
+
+	/** true: 360度に放射状へ展開する / false: 従来の左右交互の単線。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Diagonal")
+	bool bFullCircle = true;
+
+	/** 放射するライン数（360度を等分）。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Diagonal")
+	int32 LineCount = 10;
+
+	/** パターン全体の初期角度オフセット（度）。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Diagonal")
+	float AngleOffset = 0.0f;
+
+	/** 1回の発射ごとにパターン全体を回転させる角度（度）。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Diagonal")
+	float RadialRotationStep = 4.0f;
 
 	/** 基準方向から左右へ振る角度（度）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Diagonal")
