@@ -25,6 +25,7 @@
 #include "UObject/ConstructorHelpers.h"
 #include "VFX/DanmakuVFXComponent.h"
 #include "World/DanmakuAfterimage.h"
+#include "World/DanmakuShockwave.h"
 
 ADanmakuCharacter::ADanmakuCharacter()
 {
@@ -837,6 +838,13 @@ void ADanmakuCharacter::ActivateBomb()
 		BombTotalDamage, BombDamageInterval, this);
 	Laser->FinishSpawning(SpawnTransform);
 	ActiveBombLaser = Laser;
+
+	// 発動地点から円形のエネルギー波を広げる
+	{
+		UClass* WaveClass = BombShockwaveClass ? BombShockwaveClass.Get() : ADanmakuShockwave::StaticClass();
+		const FVector WaveLocation = Origin + FVector(0.0f, 0.0f, -80.0f);
+		World->SpawnActor<ADanmakuShockwave>(WaveClass, WaveLocation, FRotator::ZeroRotator);
+	}
 
 	bBombActive = true;
 	bInvincible = true;

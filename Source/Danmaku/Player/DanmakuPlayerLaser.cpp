@@ -27,6 +27,14 @@ ADanmakuPlayerLaser::ADanmakuPlayerLaser()
 		BeamMesh->SetStaticMesh(CubeMesh.Object);
 	}
 
+	// 加算合成の発光マテリアル（Color パラメータ）
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> GlowMaterial(
+		TEXT("/Game/Danmaku/Materials/M_GlowAdditive.M_GlowAdditive"));
+	if (GlowMaterial.Succeeded())
+	{
+		BeamMesh->SetMaterial(0, GlowMaterial.Object);
+	}
+
 	OuterBeamMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("OuterBeamMesh"));
 	OuterBeamMesh->SetupAttachment(Root);
 	OuterBeamMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -34,6 +42,10 @@ ADanmakuPlayerLaser::ADanmakuPlayerLaser()
 	if (CubeMesh.Succeeded())
 	{
 		OuterBeamMesh->SetStaticMesh(CubeMesh.Object);
+	}
+	if (GlowMaterial.Succeeded())
+	{
+		OuterBeamMesh->SetMaterial(0, GlowMaterial.Object);
 	}
 
 	ChargeMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ChargeMesh"));
@@ -45,6 +57,10 @@ ADanmakuPlayerLaser::ADanmakuPlayerLaser()
 	{
 		ChargeMesh->SetStaticMesh(SphereMesh.Object);
 		ChargeMesh->SetRelativeScale3D(FVector(1.5f));
+	}
+	if (GlowMaterial.Succeeded())
+	{
+		ChargeMesh->SetMaterial(0, GlowMaterial.Object);
 	}
 
 	DamageBox = CreateDefaultSubobject<UBoxComponent>(TEXT("DamageBox"));

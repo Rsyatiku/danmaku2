@@ -8,6 +8,7 @@ class ADanmakuAfterimage;
 class ADanmakuBoss;
 class ADanmakuHomingBullet;
 class ADanmakuPlayerLaser;
+class ADanmakuShockwave;
 class UCameraComponent;
 class UDanmakuRogueliteComponent;
 class UDanmakuVFXComponent;
@@ -208,6 +209,10 @@ public:
 	// ==== 必殺技（巨大レーザー） ====
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Bomb")
 	TSubclassOf<ADanmakuPlayerLaser> PlayerLaserClass;
+
+	/** ボム発動時に広がる円形エネルギー波（未設定なら既定クラス）。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Bomb")
+	TSubclassOf<ADanmakuShockwave> BombShockwaveClass;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Bomb")
 	float BombChargeTime = 0.75f;
