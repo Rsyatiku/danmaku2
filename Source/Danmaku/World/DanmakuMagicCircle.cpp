@@ -51,7 +51,7 @@ void ADanmakuMagicCircle::BeginPlay()
 	SpawnRealTime = FPlatformTime::Seconds();
 
 	UMaterialInterface* Glow = LoadObject<UMaterialInterface>(nullptr,
-		TEXT("/Game/Danmaku/Materials/M_GlowUnlit.M_GlowUnlit"));
+		TEXT("/Game/Danmaku/Materials/M_GlowAdditive.M_GlowAdditive"));
 
 	auto MakeMID = [&](UInstancedStaticMeshComponent* ISM, const FLinearColor& Color) -> UMaterialInstanceDynamic*
 	{

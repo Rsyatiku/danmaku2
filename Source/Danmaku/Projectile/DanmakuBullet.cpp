@@ -6,6 +6,7 @@
 #include "GameFramework/ProjectileMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
 #include "NiagaraSystem.h"
 #include "Player/DanmakuCharacter.h"
 #include "UObject/ConstructorHelpers.h"
@@ -38,6 +39,24 @@ ADanmakuBullet::ADanmakuBullet()
 		BulletMesh->SetRelativeScale3D(FVector(0.2f));
 	}
 
+	// 外周発光: 弾より一回り大きい加算合成の球を重ねる
+	HaloMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("HaloMesh"));
+	HaloMesh->SetupAttachment(Collision);
+	HaloMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	HaloMesh->SetGenerateOverlapEvents(false);
+	HaloMesh->SetCastShadow(false);
+	if (SphereMesh.Succeeded())
+	{
+		HaloMesh->SetStaticMesh(SphereMesh.Object);
+		HaloMesh->SetRelativeScale3D(FVector(0.36f));
+	}
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> HaloMaterial(
+		TEXT("/Game/Danmaku/Materials/M_GlowAdditive.M_GlowAdditive"));
+	if (HaloMaterial.Succeeded())
+	{
+		HaloMesh->SetMaterial(0, HaloMaterial.Object);
+	}
+
 	ProjectileMovement = CreateDefaultSubobject<UProjectileMovementComponent>(TEXT("ProjectileMovement"));
 	ProjectileMovement->UpdatedComponent = Collision;
 	ProjectileMovement->InitialSpeed = Speed;
@@ -66,6 +85,24 @@ void ADanmakuBullet::BeginPlay()
 				BulletMID->SetVectorParameterValue(TEXT("Color"), BulletColor);
 				BulletMID->SetVectorParameterValue(TEXT("BaseColor"), BulletColor);
 			}
+		}
+	}
+
+	if (HaloMesh)
+	{
+		if (UMaterialInterface* HaloBase = HaloMesh->GetMaterial(0))
+		{
+			HaloMID = UMaterialInstanceDynamic::Create(HaloBase, this);
+			if (HaloMID)
+			{
+				HaloMesh->SetMaterial(0, HaloMID);
+				HaloMID->SetVectorParameterValue(TEXT("Color"), BulletColor * HaloIntensity);
+				HaloMID->SetVectorParameterValue(TEXT("BaseColor"), BulletColor * HaloIntensity);
+			}
+		}
+		if (HaloScale <= 1.0f)
+		{
+			HaloMesh->SetVisibility(false);
 		}
 	}
 
@@ -115,11 +152,20 @@ void ADanmakuBullet::ApplyBulletStyle(FLinearColor InColor, float MeshScale, flo
 			BulletMID->SetVectorParameterValue(TEXT("Color"), BulletColor);
 			BulletMID->SetVectorParameterValue(TEXT("BaseColor"), BulletColor);
 		}
+		if (HaloMID)
+		{
+			HaloMID->SetVectorParameterValue(TEXT("Color"), BulletColor * HaloIntensity);
+			HaloMID->SetVectorParameterValue(TEXT("BaseColor"), BulletColor * HaloIntensity);
+		}
 	}
 
 	if (MeshScale > 0.0f && BulletMesh)
 	{
 		BulletMesh->SetRelativeScale3D(FVector(MeshScale));
+		if (HaloMesh)
+		{
+			HaloMesh->SetRelativeScale3D(FVector(MeshScale * HaloScale));
+		}
 	}
 
 	if (CollisionRadius > 0.0f && Collision)
@@ -133,6 +179,10 @@ void ADanmakuBullet::ApplyBulletShape(const FVector& MeshScale)
 	if (BulletMesh)
 	{
 		BulletMesh->SetRelativeScale3D(MeshScale);
+	}
+	if (HaloMesh)
+	{
+		HaloMesh->SetRelativeScale3D(MeshScale * HaloScale);
 	}
 }
 

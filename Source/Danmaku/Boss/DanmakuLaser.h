@@ -43,13 +43,29 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Laser")
 	float DamageInterval = 0.5f;
 
-	/** ビームの色（発光マテリアルに適用）。 */
+	/** ビームの色（外層）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Laser")
 	FLinearColor BeamColor = FLinearColor(1.0f, 0.0f, 0.0f, 1.0f);
 
-	/** 生成後にビーム色を変更する。 */
+	/** 中間層の色（薄青）。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Laser")
+	FLinearColor MidBeamColor = FLinearColor(1.0f, 0.15f, 0.1f, 1.0f);
+
+	/** 中心層の色（白）。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Laser")
+	FLinearColor CoreBeamColor = FLinearColor(2.5f, 2.2f, 2.2f, 1.0f);
+
+	/** 照射終了後のフェードアウト時間（秒）。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Laser")
+	float FadeOutTime = 0.35f;
+
+	/** 生成後にビーム色を変更する（外層）。 */
 	UFUNCTION(BlueprintCallable, Category = "Danmaku|Laser")
 	void ApplyBeamColor(const FLinearColor& InColor);
+
+	/** 三層（外・中・芯）の色をまとめて設定する。 */
+	UFUNCTION(BlueprintCallable, Category = "Danmaku|Laser")
+	void ApplyLayeredBeamColors(const FLinearColor& Outer, const FLinearColor& Mid, const FLinearColor& Core);
 
 protected:
 	virtual void BeginPlay() override;
@@ -65,11 +81,25 @@ protected:
 
 	void UpdateBeamTransform(float InThickness);
 
+	/** 照射後の縮小フェードアウト。 */
+	void StartFadeOut();
+
+	UFUNCTION()
+	void TickFadeOut();
+
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Danmaku|Laser")
 	TObjectPtr<USceneComponent> Root;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Danmaku|Laser")
 	TObjectPtr<UStaticMeshComponent> BeamMesh;
+
+	/** 中間層（薄青）。 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Danmaku|Laser")
+	TObjectPtr<UStaticMeshComponent> MidBeamMesh;
+
+	/** 中心層（白）。 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Danmaku|Laser")
+	TObjectPtr<UStaticMeshComponent> CoreBeamMesh;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Danmaku|Laser")
 	TObjectPtr<UBoxComponent> DamageBox;
@@ -77,7 +107,16 @@ protected:
 	UPROPERTY()
 	TObjectPtr<UMaterialInstanceDynamic> BeamMID;
 
+	UPROPERTY()
+	TObjectPtr<UMaterialInstanceDynamic> MidBeamMID;
+
+	UPROPERTY()
+	TObjectPtr<UMaterialInstanceDynamic> CoreBeamMID;
+
 	FTimerHandle ChargeTimer;
 	FTimerHandle FireTimer;
 	FTimerHandle DamageTimer;
+	FTimerHandle FadeTimer;
+
+	float FadeElapsed = 0.0f;
 };

@@ -43,7 +43,15 @@ public:
 	float LaserDamageInterval = 0.25f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Final|Laser")
-	FLinearColor LaserColor = FLinearColor(2.5f, 2.8f, 4.0f, 1.0f);
+	FLinearColor LaserColor = FLinearColor(0.5f, 0.2f, 3.0f, 1.0f);
+
+	/** 中間層（薄青）。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Final|Laser")
+	FLinearColor MidLaserColor = FLinearColor(0.3f, 0.8f, 2.5f, 1.0f);
+
+	/** 中心層（白）。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Final|Laser")
+	FLinearColor CoreLaserColor = FLinearColor(5.0f, 5.0f, 6.0f, 1.0f);
 
 	/** true: 発射時にプレイヤー方向へ / false: LaserAngle 方向へ。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Final|Laser")

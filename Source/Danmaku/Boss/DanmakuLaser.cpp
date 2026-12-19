@@ -26,6 +26,40 @@ ADanmakuLaser::ADanmakuLaser()
 		BeamMesh->SetStaticMesh(CubeMesh.Object);
 	}
 
+	// 三層が重なって見えるよう、加算合成の発光マテリアルを割り当てる
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> GlowMaterial(TEXT("/Game/Danmaku/Materials/M_GlowAdditive.M_GlowAdditive"));
+	if (GlowMaterial.Succeeded())
+	{
+		BeamMesh->SetMaterial(0, GlowMaterial.Object);
+	}
+
+	// 三層構造: 外層（BeamMesh）の内側に中間層と中心層を重ねる
+	MidBeamMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("MidBeamMesh"));
+	MidBeamMesh->SetupAttachment(Root);
+	MidBeamMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	MidBeamMesh->SetGenerateOverlapEvents(false);
+	if (CubeMesh.Succeeded())
+	{
+		MidBeamMesh->SetStaticMesh(CubeMesh.Object);
+	}
+	if (GlowMaterial.Succeeded())
+	{
+		MidBeamMesh->SetMaterial(0, GlowMaterial.Object);
+	}
+
+	CoreBeamMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("CoreBeamMesh"));
+	CoreBeamMesh->SetupAttachment(Root);
+	CoreBeamMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	CoreBeamMesh->SetGenerateOverlapEvents(false);
+	if (CubeMesh.Succeeded())
+	{
+		CoreBeamMesh->SetStaticMesh(CubeMesh.Object);
+	}
+	if (GlowMaterial.Succeeded())
+	{
+		CoreBeamMesh->SetMaterial(0, GlowMaterial.Object);
+	}
+
 	DamageBox = CreateDefaultSubobject<UBoxComponent>(TEXT("DamageBox"));
 	DamageBox->SetupAttachment(Root);
 	DamageBox->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -63,6 +97,32 @@ void ADanmakuLaser::BeginPlay()
 			BeamMID->SetVectorParameterValue(TEXT("BaseColor"), BeamColor);
 		}
 	}
+	if (MidBeamMesh)
+	{
+		if (UMaterialInterface* MidBase = MidBeamMesh->GetMaterial(0))
+		{
+			MidBeamMID = UMaterialInstanceDynamic::Create(MidBase, this);
+			if (MidBeamMID)
+			{
+				MidBeamMesh->SetMaterial(0, MidBeamMID);
+				MidBeamMID->SetVectorParameterValue(TEXT("Color"), MidBeamColor);
+				MidBeamMID->SetVectorParameterValue(TEXT("BaseColor"), MidBeamColor);
+			}
+		}
+	}
+	if (CoreBeamMesh)
+	{
+		if (UMaterialInterface* CoreBase = CoreBeamMesh->GetMaterial(0))
+		{
+			CoreBeamMID = UMaterialInstanceDynamic::Create(CoreBase, this);
+			if (CoreBeamMID)
+			{
+				CoreBeamMesh->SetMaterial(0, CoreBeamMID);
+				CoreBeamMID->SetVectorParameterValue(TEXT("Color"), CoreBeamColor);
+				CoreBeamMID->SetVectorParameterValue(TEXT("BaseColor"), CoreBeamColor);
+			}
+		}
+	}
 
 	SetLifeSpan(ChargeTime + FireTime + 1.0f);
 	GetWorldTimerManager().SetTimer(ChargeTimer, this, &ADanmakuLaser::StartFiring, ChargeTime, false);
@@ -81,11 +141,52 @@ void ADanmakuLaser::ApplyBeamColor(const FLinearColor& InColor)
 	}
 }
 
+void ADanmakuLaser::ApplyLayeredBeamColors(const FLinearColor& Outer, const FLinearColor& Mid, const FLinearColor& Core)
+{
+	BeamColor = Outer;
+	MidBeamColor = Mid;
+	CoreBeamColor = Core;
+
+	if (BeamMID)
+	{
+		BeamMID->SetVectorParameterValue(TEXT("Color"), Outer);
+		BeamMID->SetVectorParameterValue(TEXT("BaseColor"), Outer);
+	}
+	if (MidBeamMID)
+	{
+		MidBeamMID->SetVectorParameterValue(TEXT("Color"), Mid);
+		MidBeamMID->SetVectorParameterValue(TEXT("BaseColor"), Mid);
+	}
+	if (CoreBeamMID)
+	{
+		CoreBeamMID->SetVectorParameterValue(TEXT("Color"), Core);
+		CoreBeamMID->SetVectorParameterValue(TEXT("BaseColor"), Core);
+	}
+}
+
 void ADanmakuLaser::UpdateBeamTransform(float InThickness)
 {
 	const float HalfLength = Length * 0.5f;
+
+	// 外層
 	BeamMesh->SetRelativeLocation(FVector(HalfLength, 0.0f, 0.0f));
 	BeamMesh->SetRelativeScale3D(FVector(Length / 100.0f, InThickness / 100.0f, InThickness / 100.0f));
+
+	// 中間層（薄青）
+	if (MidBeamMesh)
+	{
+		const float MidThickness = InThickness * 0.55f;
+		MidBeamMesh->SetRelativeLocation(FVector(HalfLength, 0.0f, 0.0f));
+		MidBeamMesh->SetRelativeScale3D(FVector(Length / 100.0f, MidThickness / 100.0f, MidThickness / 100.0f));
+	}
+
+	// 中心層（白）
+	if (CoreBeamMesh)
+	{
+		const float CoreThickness = InThickness * 0.22f;
+		CoreBeamMesh->SetRelativeLocation(FVector(HalfLength, 0.0f, 0.0f));
+		CoreBeamMesh->SetRelativeScale3D(FVector(Length / 100.0f, CoreThickness / 100.0f, CoreThickness / 100.0f));
+	}
 
 	DamageBox->SetRelativeLocation(FVector(HalfLength, 0.0f, 0.0f));
 	DamageBox->SetBoxExtent(FVector(HalfLength, Thickness * 0.5f, Thickness * 0.5f));
@@ -107,10 +208,58 @@ void ADanmakuLaser::StopFiring()
 {
 	GetWorldTimerManager().ClearTimer(DamageTimer);
 	DamageBox->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	BeamMesh->SetVisibility(false);
 
 	UE_LOG(LogTemp, Log, TEXT("Laser firing end"));
-	Destroy();
+
+	// 判定は即停止し、見た目は縮小しながらフェードアウトする
+	StartFadeOut();
+}
+
+void ADanmakuLaser::StartFadeOut()
+{
+	FadeElapsed = 0.0f;
+	if (FadeOutTime <= 0.0f)
+	{
+		BeamMesh->SetVisibility(false);
+		if (MidBeamMesh) { MidBeamMesh->SetVisibility(false); }
+		if (CoreBeamMesh) { CoreBeamMesh->SetVisibility(false); }
+		Destroy();
+		return;
+	}
+
+	GetWorldTimerManager().SetTimer(FadeTimer, this, &ADanmakuLaser::TickFadeOut, 0.03f, true);
+}
+
+void ADanmakuLaser::TickFadeOut()
+{
+	FadeElapsed += 0.03f;
+	const float Alpha = FMath::Clamp(1.0f - FadeElapsed / FadeOutTime, 0.0f, 1.0f);
+
+	// 太さを徐々に縮小
+	UpdateBeamTransform(FMath::Max(1.0f, Thickness * Alpha));
+
+	// 明るさも落とす
+	if (BeamMID)
+	{
+		BeamMID->SetVectorParameterValue(TEXT("Color"), BeamColor * Alpha);
+	}
+	if (MidBeamMID)
+	{
+		MidBeamMID->SetVectorParameterValue(TEXT("Color"), MidBeamColor * Alpha);
+	}
+	if (CoreBeamMID)
+	{
+		CoreBeamMID->SetVectorParameterValue(TEXT("Color"), CoreBeamColor * Alpha);
+	}
+
+	if (Alpha <= 0.0f)
+	{
+		GetWorldTimerManager().ClearTimer(FadeTimer);
+		BeamMesh->SetVisibility(false);
+		if (MidBeamMesh) { MidBeamMesh->SetVisibility(false); }
+		if (CoreBeamMesh) { CoreBeamMesh->SetVisibility(false); }
+		Destroy();
+	}
 }
 
 void ADanmakuLaser::ApplyLaserDamage()

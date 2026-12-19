@@ -68,7 +68,8 @@ void UDanmakuAttackFinal::SpawnAttackLaser(float InWidth, float InChargeTime, fl
 			LaserLength, InWidth, LaserDamage, LaserDamageInterval);
 		if (Laser)
 		{
-			Laser->ApplyBeamColor(LaserColor);
+			// 三層（外・中・芯）の色を設定
+			Laser->ApplyLayeredBeamColors(LaserColor, MidLaserColor, CoreLaserColor);
 		}
 	}
 }

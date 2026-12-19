@@ -37,6 +37,14 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Danmaku|Bullet")
 	void ApplyBulletShape(const FVector& MeshScale);
 
+	/** 外周発光ハローのサイズ倍率（1.0以下で非表示）。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Bullet")
+	float HaloScale = 1.8f;
+
+	/** 外周発光ハローの明るさ（コア色に対する割合）。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Bullet")
+	float HaloIntensity = 0.35f;
+
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Bullet")
 	float Speed = 800.0f;
 
@@ -84,6 +92,13 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Danmaku|Bullet")
 	TObjectPtr<UStaticMeshComponent> BulletMesh;
+
+	/** 外周発光（加算合成のハロー）。 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Danmaku|Bullet")
+	TObjectPtr<UStaticMeshComponent> HaloMesh;
+
+	UPROPERTY()
+	TObjectPtr<UMaterialInstanceDynamic> HaloMID;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Danmaku|Bullet")
 	TObjectPtr<UProjectileMovementComponent> ProjectileMovement;
