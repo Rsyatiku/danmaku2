@@ -1,7 +1,11 @@
 #include "UI/DanmakuHUD.h"
 
+#include "Blueprint/UserWidget.h"
 #include "Boss/DanmakuAttackComponent.h"
 #include "Boss/DanmakuBoss.h"
+#include "GameFramework/PlayerController.h"
+#include "Player/DanmakuRogueliteComponent.h"
+#include "UI/DanmakuCardSelectWidget.h"
 #include "CanvasItem.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
@@ -21,6 +25,123 @@ void ADanmakuHUD::DrawHUD()
 	DrawSandevistanOverlay();
 	DrawBossHP();
 	DrawPlayerStatus();
+
+	CheckCardSelection(Cast<ADanmakuCharacter>(UGameplayStatics::GetPlayerCharacter(this, 0)));
+}
+
+void ADanmakuHUD::CheckCardSelection(ADanmakuCharacter* Player)
+{
+	if (!Player || bCardSelectionOpen || Player->bDead)
+	{
+		return;
+	}
+
+	UDanmakuRogueliteComponent* Roguelite = Player->GetRogueliteComponent();
+	if (!Roguelite || Roguelite->GetPendingCardSelections() <= 0 || !Roguelite->HasDrawableCards())
+	{
+		return;
+	}
+
+	// 他の理由でポーズ中の場合は開かない
+	if (UGameplayStatics::IsGamePaused(this))
+	{
+		return;
+	}
+
+	OpenCardSelection(Roguelite);
+}
+
+void ADanmakuHUD::OpenCardSelection(UDanmakuRogueliteComponent* Source)
+{
+	if (!Source)
+	{
+		return;
+	}
+
+	APlayerController* PC = GetOwningPlayerController();
+	if (!PC)
+	{
+		return;
+	}
+
+	if (!CardSelectWidget)
+	{
+		CardSelectWidget = CreateWidget<UDanmakuCardSelectWidget>(PC, UDanmakuCardSelectWidget::StaticClass());
+		if (!CardSelectWidget)
+		{
+			return;
+		}
+		CardSelectWidget->OnCardChosen.AddDynamic(this, &ADanmakuHUD::HandleCardChosen);
+		CardSelectWidget->AddToViewport(100);
+	}
+
+	const TArray<FDanmakuCardChoice> Choices = Source->DrawCardChoices(3);
+	if (Choices.Num() == 0)
+	{
+		return;
+	}
+
+	CardSelectionSource = Source;
+	CardSelectWidget->ShowChoices(Choices);
+	bCardSelectionOpen = true;
+
+	// UI 操作を優先しつつ、マウスを表示
+	PC->SetShowMouseCursor(true);
+	FInputModeGameAndUI InputMode;
+	InputMode.SetWidgetToFocus(CardSelectWidget->TakeWidget());
+	InputMode.SetHideCursorDuringCapture(false);
+	InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+	PC->SetInputMode(InputMode);
+
+	// 戦闘を完全停止（UI は動作し続ける）
+	UGameplayStatics::SetGamePaused(this, true);
+
+	UE_LOG(LogTemp, Log, TEXT("Card selection opened"));
+}
+
+void ADanmakuHUD::CloseCardSelection()
+{
+	CardSelectionSource = nullptr;
+	bCardSelectionOpen = false;
+
+	if (CardSelectWidget)
+	{
+		CardSelectWidget->HideChoices();
+	}
+
+	if (APlayerController* PC = GetOwningPlayerController())
+	{
+		PC->SetShowMouseCursor(false);
+		PC->SetInputMode(FInputModeGameOnly());
+	}
+
+	UGameplayStatics::SetGamePaused(this, false);
+
+	UE_LOG(LogTemp, Log, TEXT("Card selection closed"));
+}
+
+void ADanmakuHUD::HandleCardChosen(FName CardID)
+{
+	if (!CardSelectionSource)
+	{
+		return;
+	}
+
+	// カード効果を適用し、選択権を1つ消費
+	CardSelectionSource->ApplyCardChoice(CardID);
+
+	// まだ未処理の選択が残っていれば続けて表示
+	if (CardSelectionSource->GetPendingCardSelections() > 0 && CardSelectionSource->HasDrawableCards())
+	{
+		const TArray<FDanmakuCardChoice> Choices = CardSelectionSource->DrawCardChoices(3);
+		if (Choices.Num() > 0 && CardSelectWidget)
+		{
+			CardSelectWidget->ShowChoices(Choices);
+			return;
+		}
+	}
+
+	CloseCardSelection();
 }
 
 void ADanmakuHUD::DrawSandevistanOverlay()

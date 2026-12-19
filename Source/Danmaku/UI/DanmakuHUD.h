@@ -4,6 +4,8 @@
 #include "GameFramework/HUD.h"
 #include "DanmakuHUD.generated.h"
 
+class UDanmakuCardSelectWidget;
+class UDanmakuRogueliteComponent;
 class UTexture2D;
 
 /**
@@ -27,6 +29,27 @@ protected:
 	void DrawBossHP();
 	void DrawPlayerStatus();
 	void DrawSandevistanOverlay();
+
+	/** 選択待ちがあればカードUIを開く。 */
+	void CheckCardSelection(class ADanmakuCharacter* Player);
+
+	/** カード選択UIを開き、戦闘を完全停止する。 */
+	void OpenCardSelection(UDanmakuRogueliteComponent* Source);
+
+	/** カード選択UIを閉じ、戦闘を再開する。 */
+	void CloseCardSelection();
+
+	UFUNCTION()
+	void HandleCardChosen(FName CardID);
+
+	UPROPERTY(BlueprintReadOnly, Category = "Danmaku|CardUI")
+	TObjectPtr<UDanmakuCardSelectWidget> CardSelectWidget;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Danmaku|CardUI")
+	TObjectPtr<UDanmakuRogueliteComponent> CardSelectionSource;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Danmaku|CardUI")
+	bool bCardSelectionOpen = false;
 
 	/** 円形ゲージ用の白い円テクスチャを取得（初回生成してキャッシュ）。 */
 	UTexture2D* GetCircleTexture();

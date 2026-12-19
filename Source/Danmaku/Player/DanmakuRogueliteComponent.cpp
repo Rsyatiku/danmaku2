@@ -5,6 +5,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Player/DanmakuCharacter.h"
 #include "TimerManager.h"
+#include "VFX/DanmakuVFXComponent.h"
 
 UDanmakuRogueliteComponent::UDanmakuRogueliteComponent()
 {
@@ -46,6 +47,9 @@ void UDanmakuRogueliteComponent::CaptureBaseStats()
 	BaseSandevistanCooldown = Player->SandevistanCooldown;
 	BaseBulletDamage = Player->BulletDamage;
 	BaseBombDamage = Player->BombTotalDamage;
+	BaseFireInterval = Player->FireInterval;
+	BaseHomingStrength = Player->HomingStrength;
+	BaseDashSpeed = Player->DashSpeed;
 	bBaseCaptured = true;
 }
 
@@ -89,7 +93,16 @@ void UDanmakuRogueliteComponent::ResetRogueliteUpgrades()
 	Shield = 0.0f;
 	ShieldMax = 0.0f;
 	bAutoRecover = false;
-	AutoRecoverPerSecond = 0.0f;
+	AutoRecoverPerFiveSeconds = 0.0f;
+	FireIntervalOverride = -1.0f;
+	DashSpeedMultiplier = 1.0f;
+	HomingStrengthMultiplier = 1.0f;
+	SandevistanInvincibilityBonus = 0.0f;
+	SafetyNetLevel = 0;
+	SafetyNetCooldownValue = 0.0f;
+	SafetyNetReadyTime = 0.0f;
+	bSafetyNetArmed = true;
+	RegenAccumulator = 0.0f;
 
 	// ダメージ累計・選択権もボス戦ごとに初期化
 	AccumulatedBossDamage = 0.0f;
@@ -135,6 +148,9 @@ void UDanmakuRogueliteComponent::ApplyUpgrades()
 		(SandevistanDurationOverride >= 0.0f) ? SandevistanDurationOverride : BaseSandevistanDuration;
 	Player->SandevistanCooldown =
 		(SandevistanCooldownOverride >= 0.0f) ? SandevistanCooldownOverride : BaseSandevistanCooldown;
+	Player->FireInterval = (FireIntervalOverride > 0.0f) ? FireIntervalOverride : BaseFireInterval;
+	Player->HomingStrength = BaseHomingStrength * FMath::Max(0.0f, HomingStrengthMultiplier);
+	Player->DashSpeed = BaseDashSpeed * FMath::Max(0.0f, DashSpeedMultiplier);
 
 	const float NewMaxHP = FMath::Max(1.0f, BaseMaxHP + MaxHPBonus);
 	Player->MaxHP = NewMaxHP;
@@ -149,6 +165,7 @@ void UDanmakuRogueliteComponent::ApplyUpgrades()
 
 void UDanmakuRogueliteComponent::SetCardLevel(FName CardId, int32 Level)
 {
+	const int32 OldLevel = GetCardLevel(CardId);
 	if (Level <= 0)
 	{
 		CardLevels.Remove(CardId);
@@ -156,6 +173,14 @@ void UDanmakuRogueliteComponent::SetCardLevel(FName CardId, int32 Level)
 	else
 	{
 		CardLevels.Add(CardId, Level);
+	}
+
+	RecalculateCardEffects();
+
+	// 新規取得・レベルアップ時のみ「取得時効果」を適用する（二重加算防止）
+	if (Level > OldLevel)
+	{
+		ApplyAcquireEffects(CardId, Level);
 	}
 }
 
@@ -179,6 +204,143 @@ int32 UDanmakuRogueliteComponent::GetTotalCardLevels() const
 		Total += Pair.Value;
 	}
 	return Total;
+}
+
+// =====================================================================
+// カード効果の適用
+// =====================================================================
+
+const FDanmakuCardDefinition* UDanmakuRogueliteComponent::FindCardDefinition(FName CardID) const
+{
+	return Cards.FindByPredicate([CardID](const FDanmakuCardDefinition& Definition)
+	{
+		return Definition.CardID == CardID;
+	});
+}
+
+void UDanmakuRogueliteComponent::RecalculateCardEffects()
+{
+	// 基本値へ戻してからカード分を加算する（二重加算しない）
+	NormalAttackMultiplier = 1.0f;
+	BombMultiplier = 1.0f;
+	BombCooldownOverride = -1.0f;
+	SandevistanDurationOverride = -1.0f;
+	SandevistanCooldownOverride = -1.0f;
+	MaxHPBonus = 0.0f;
+	FireIntervalOverride = -1.0f;
+	DashSpeedMultiplier = 1.0f;
+	HomingStrengthMultiplier = 1.0f;
+	SandevistanInvincibilityBonus = 0.0f;
+	AutoRecoverPerFiveSeconds = 0.0f;
+	bAutoRecover = false;
+	SafetyNetLevel = 0;
+	SafetyNetCooldownValue = 0.0f;
+
+	for (const TPair<FName, int32>& Pair : CardLevels)
+	{
+		const FDanmakuCardDefinition* Definition = FindCardDefinition(Pair.Key);
+		if (!Definition)
+		{
+			continue;
+		}
+
+		const float Value = Definition->GetEffectValue(Pair.Value);
+		switch (Definition->Effect)
+		{
+		case EDanmakuCardEffect::SandevistanDuration:
+			SandevistanDurationOverride = Value;
+			break;
+		case EDanmakuCardEffect::SandevistanCooldown:
+			// 未対応: 基本クールタイムが 0 のため効果なし
+			break;
+		case EDanmakuCardEffect::DashSpeed:
+			DashSpeedMultiplier = 1.0f + Value;
+			break;
+		case EDanmakuCardEffect::SandevistanInvincibility:
+			SandevistanInvincibilityBonus = Value;
+			break;
+		case EDanmakuCardEffect::SandevistanEfficiency:
+			// 未対応: 消費システムが存在しない
+			break;
+		case EDanmakuCardEffect::NormalAttackDamage:
+			NormalAttackMultiplier = Value / FMath::Max(0.01f, BaseBulletDamage);
+			break;
+		case EDanmakuCardEffect::FireRate:
+			FireIntervalOverride = 1.0f / FMath::Max(1.0f, Value);
+			break;
+		case EDanmakuCardEffect::HomingStrength:
+			HomingStrengthMultiplier = 1.0f + Value;
+			break;
+		case EDanmakuCardEffect::BombDamage:
+			BombMultiplier = Value / FMath::Max(0.01f, BaseBombDamage);
+			break;
+		case EDanmakuCardEffect::BombCooldown:
+			BombCooldownOverride = Value;
+			break;
+		case EDanmakuCardEffect::HealOnAcquire:
+			break; // 取得時のみ
+		case EDanmakuCardEffect::MaxHP:
+			MaxHPBonus = BaseMaxHP * Value;
+			break;
+		case EDanmakuCardEffect::Shield:
+			break; // 取得時のみ
+		case EDanmakuCardEffect::AutoRecover:
+			bAutoRecover = true;
+			AutoRecoverPerFiveSeconds = Value;
+			break;
+		case EDanmakuCardEffect::SafetyNet:
+			SafetyNetLevel = Pair.Value;
+			SafetyNetCooldownValue = Value;
+			break;
+		default:
+			break;
+		}
+	}
+
+	ApplyUpgrades();
+}
+
+void UDanmakuRogueliteComponent::ApplyAcquireEffects(FName CardID, int32 Level)
+{
+	const FDanmakuCardDefinition* Definition = FindCardDefinition(CardID);
+	ADanmakuCharacter* Player = GetPlayer();
+	if (!Definition || !Player)
+	{
+		return;
+	}
+
+	const float Value = Definition->GetEffectValue(Level);
+	switch (Definition->Effect)
+	{
+	case EDanmakuCardEffect::HealOnAcquire:
+		Player->CurrentHP = FMath::Min(Player->MaxHP, Player->CurrentHP + Player->MaxHP * Value);
+		PlayCardVFX(TEXT("CardHeal"), FLinearColor(0.2f, 1.0f, 0.6f, 1.0f));
+		break;
+	case EDanmakuCardEffect::Shield:
+		ShieldMax = Value;
+		Shield = Value;
+		PlayCardVFX(TEXT("CardShield"), FLinearColor(0.2f, 0.8f, 1.0f, 1.0f));
+		break;
+	case EDanmakuCardEffect::SafetyNet:
+		bSafetyNetArmed = true;
+		break;
+	default:
+		break;
+	}
+
+	PlayCardVFX(TEXT("CardUpgrade"), FLinearColor(1.0f, 0.9f, 0.3f, 1.0f));
+}
+
+void UDanmakuRogueliteComponent::ApplyCardChoice(FName CardID)
+{
+	if (GetCardLevel(CardID) >= 5)
+	{
+		return;
+	}
+
+	PlayCardVFX(TEXT("CardSelect"), FLinearColor(1.0f, 0.95f, 0.5f, 1.0f));
+	SetCardLevel(CardID, GetCardLevel(CardID) + 1);
+	ConsumePendingSelection();
 }
 
 // =====================================================================
@@ -394,16 +556,23 @@ void UDanmakuRogueliteComponent::SetShield(float InShield, float InShieldMax)
 	Shield = FMath::Clamp(InShield, 0.0f, FMath::Max(ShieldMax, InShield));
 }
 
-void UDanmakuRogueliteComponent::SetAutoRecover(bool bEnabled, float HealPerSecond)
+void UDanmakuRogueliteComponent::SetAutoRecover(bool bEnabled, float HealPerFiveSeconds)
 {
 	bAutoRecover = bEnabled;
-	AutoRecoverPerSecond = FMath::Max(0.0f, HealPerSecond);
+	AutoRecoverPerFiveSeconds = FMath::Max(0.0f, HealPerFiveSeconds);
+	RegenAccumulator = 0.0f;
 	SetComponentTickEnabled(bRunActive && bAutoRecover);
 }
 
 float UDanmakuRogueliteComponent::AbsorbDamage(float DamageAmount)
 {
 	if (DamageAmount <= 0.0f)
+	{
+		return 0.0f;
+	}
+
+	// セーフティネット: HP30%以下なら1回だけ完全無効化
+	if (TryTriggerSafetyNet())
 	{
 		return 0.0f;
 	}
@@ -530,12 +699,95 @@ void UDanmakuRogueliteComponent::TickComponent(float DeltaTime, ELevelTick TickT
 		return;
 	}
 
-	// 自動回復
-	if (ADanmakuCharacter* Player = GetPlayer())
+	ADanmakuCharacter* Player = GetPlayer();
+	if (!Player)
 	{
+		return;
+	}
+
+	// 5秒ごとに最大HPの割合を回復（ポーズ中は DeltaTime が進まないため停止する）
+	RegenAccumulator += DeltaTime;
+	if (RegenAccumulator >= 5.0f)
+	{
+		RegenAccumulator -= 5.0f;
 		if (Player->CurrentHP > 0.0f && Player->CurrentHP < Player->MaxHP)
 		{
-			Player->CurrentHP = FMath::Min(Player->MaxHP, Player->CurrentHP + AutoRecoverPerSecond * DeltaTime);
+			Player->CurrentHP = FMath::Min(Player->MaxHP,
+				Player->CurrentHP + Player->MaxHP * AutoRecoverPerFiveSeconds);
 		}
+	}
+}
+
+float UDanmakuRogueliteComponent::GetSafetyNetCooldownRemaining() const
+{
+	if (SafetyNetLevel <= 0 || bSafetyNetArmed)
+	{
+		return 0.0f;
+	}
+	const UWorld* World = GetWorld();
+	if (!World)
+	{
+		return 0.0f;
+	}
+	return FMath::Max(0.0f, SafetyNetReadyTime - static_cast<float>(World->GetTimeSeconds()));
+}
+
+bool UDanmakuRogueliteComponent::TryTriggerSafetyNet()
+{
+	if (SafetyNetLevel <= 0 || !bRunActive)
+	{
+		return false;
+	}
+
+	ADanmakuCharacter* Player = GetPlayer();
+	UWorld* World = GetWorld();
+	if (!Player || !World || Player->MaxHP <= 0.0f)
+	{
+		return false;
+	}
+
+	// HP が最大HPの30%以下のときのみ発動
+	if (Player->CurrentHP > Player->MaxHP * 0.3f)
+	{
+		return false;
+	}
+
+	const double Now = World->GetTimeSeconds();
+
+	// クールタイム経過後に再装填（Lv1 は一度きりなので再装填しない）
+	if (!bSafetyNetArmed)
+	{
+		if (SafetyNetCooldownValue > 0.0f && Now >= SafetyNetReadyTime)
+		{
+			bSafetyNetArmed = true;
+		}
+		else
+		{
+			return false;
+		}
+	}
+
+	// 発動: ダメージを完全無効化（HP・シールドは減らさない）
+	bSafetyNetArmed = false;
+	if (SafetyNetCooldownValue > 0.0f)
+	{
+		SafetyNetReadyTime = Now + SafetyNetCooldownValue;
+	}
+
+	PlayCardVFX(TEXT("CardSafetyNet"), FLinearColor(0.3f, 1.0f, 0.9f, 1.0f));
+	UE_LOG(LogTemp, Log, TEXT("Safety net triggered (cooldown %.0fs)"), SafetyNetCooldownValue);
+	return true;
+}
+
+void UDanmakuRogueliteComponent::PlayCardVFX(const TCHAR* EffectId, const FLinearColor& Color)
+{
+	ADanmakuCharacter* Player = GetPlayer();
+	if (!Player)
+	{
+		return;
+	}
+	if (UDanmakuVFXComponent* VFX = Player->GetVFXComponent())
+	{
+		VFX->PlayEffectWithColor(FName(EffectId), Color);
 	}
 }

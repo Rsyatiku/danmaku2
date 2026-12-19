@@ -185,7 +185,7 @@ public:
 	void SetShield(float InShield, float InShieldMax);
 
 	UFUNCTION(BlueprintCallable, Category = "Danmaku|Roguelite|Modifiers")
-	void SetAutoRecover(bool bEnabled, float HealPerSecond);
+	void SetAutoRecover(bool bEnabled, float HealPerFiveSeconds);
 
 	/** ダメージをシールドで吸収し、残りのダメージを返す。 */
 	UFUNCTION(BlueprintCallable, Category = "Danmaku|Roguelite")
@@ -284,8 +284,41 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Danmaku|Roguelite")
 	bool bAutoRecover = false;
 
+	/** 5秒ごとの回復量（最大HPに対する割合）。 */
 	UPROPERTY(BlueprintReadOnly, Category = "Danmaku|Roguelite")
-	float AutoRecoverPerSecond = 0.0f;
+	float AutoRecoverPerFiveSeconds = 0.0f;
+
+	// ==== カード効果で決まる派生値 ====
+	UPROPERTY(BlueprintReadOnly, Category = "Danmaku|Roguelite")
+	float FireIntervalOverride = -1.0f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Danmaku|Roguelite")
+	float DashSpeedMultiplier = 1.0f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Danmaku|Roguelite")
+	float HomingStrengthMultiplier = 1.0f;
+
+	/** サンデヴィスタン終了後に追加される無敵時間（秒）。 */
+	UPROPERTY(BlueprintReadOnly, Category = "Danmaku|Roguelite")
+	float SandevistanInvincibilityBonus = 0.0f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Danmaku|Roguelite")
+	int32 SafetyNetLevel = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Danmaku|Roguelite")
+	bool bSafetyNetArmed = true;
+
+	/** セーフティネットの残りクールタイム（秒）。 */
+	UFUNCTION(BlueprintPure, Category = "Danmaku|Roguelite")
+	float GetSafetyNetCooldownRemaining() const;
+
+	/** 選択したカードを1枚取得する（レベル+1・選択権消費）。 */
+	UFUNCTION(BlueprintCallable, Category = "Danmaku|Roguelite|Cards")
+	void ApplyCardChoice(FName CardID);
+
+	/** カードレベルから全強化値を再計算してプレイヤーへ反映する。 */
+	UFUNCTION(BlueprintCallable, Category = "Danmaku|Roguelite|Cards")
+	void RecalculateCardEffects();
 
 	/** ボス戦終了時に UI などへ通知する。 */
 	UPROPERTY(BlueprintAssignable, Category = "Danmaku|Roguelite")
@@ -338,8 +371,36 @@ protected:
 	UPROPERTY(BlueprintReadOnly, Category = "Danmaku|Roguelite|Base")
 	float BaseBombDamage = 500.0f;
 
+	UPROPERTY(BlueprintReadOnly, Category = "Danmaku|Roguelite|Base")
+	float BaseFireInterval = 0.05f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Danmaku|Roguelite|Base")
+	float BaseHomingStrength = 240.0f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Danmaku|Roguelite|Base")
+	float BaseDashSpeed = 1000.0f;
+
 	bool bBaseCaptured = false;
 
 	/** 直前に観測したボスHP（実ダメージ差分の計算用）。 */
 	float LastBossHP = -1.0f;
+
+	/** セーフティネットのクールタイム値（Lvごと）。 */
+	float SafetyNetCooldownValue = 0.0f;
+
+	float SafetyNetReadyTime = 0.0f;
+
+	/** ナノリジェネの5秒周期用。 */
+	float RegenAccumulator = 0.0f;
+
+	/** カード定義を検索する。 */
+	const FDanmakuCardDefinition* FindCardDefinition(FName CardID) const;
+
+	/** 取得時にだけ効く効果（即時回復・シールドなど）。 */
+	void ApplyAcquireEffects(FName CardID, int32 Level);
+
+	/** セーフティネットの発動判定。 */
+	bool TryTriggerSafetyNet();
+
+	void PlayCardVFX(const TCHAR* EffectId, const FLinearColor& Color);
 };

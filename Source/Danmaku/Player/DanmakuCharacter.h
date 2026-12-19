@@ -343,6 +343,7 @@ private:
 
 	TArray<TWeakObjectPtr<ADanmakuAfterimage>> ActiveAfterimages;
 	double SandevistanStartRealTime = 0.0;
+	double LastSandevistanTickRealTime = 0.0;
 	double SandevistanEndRealTime = 0.0;
 	double SandevistanReadyRealTime = 0.0;
 	double SlowPressRealTime = 0.0;

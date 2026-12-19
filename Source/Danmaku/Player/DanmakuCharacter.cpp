@@ -102,6 +102,11 @@ ADanmakuCharacter::ADanmakuCharacter()
 		VFXComponent->Effects.Add(TEXT("TimeSlow"), FDanmakuVFXEntry());
 		VFXComponent->Effects.Add(TEXT("Damage"), FDanmakuVFXEntry());
 		VFXComponent->Effects.Add(TEXT("Bomb"), FDanmakuVFXEntry());
+		VFXComponent->Effects.Add(TEXT("CardSelect"), FDanmakuVFXEntry());
+		VFXComponent->Effects.Add(TEXT("CardUpgrade"), FDanmakuVFXEntry());
+		VFXComponent->Effects.Add(TEXT("CardHeal"), FDanmakuVFXEntry());
+		VFXComponent->Effects.Add(TEXT("CardShield"), FDanmakuVFXEntry());
+		VFXComponent->Effects.Add(TEXT("CardSafetyNet"), FDanmakuVFXEntry());
 	}
 }
 
@@ -515,6 +520,7 @@ void ADanmakuCharacter::ActivateSandevistan()
 
 	bSandevistanActive = true;
 	SandevistanStartRealTime = Now;
+	LastSandevistanTickRealTime = Now;
 	LastAfterimageRealTime = Now;
 	LastAfterimageLocation = GetActorLocation();
 	AfterimageHue = 0.0f;
@@ -590,6 +596,17 @@ void ADanmakuCharacter::EndSandevistan()
 		VFXComponent->StopEffect(TEXT("TimeSlow"));
 	}
 
+	// フェイズシフト: 終了後に追加の無敵時間を付与（カード未取得なら何もしない）
+	if (RogueliteComponent && RogueliteComponent->SandevistanInvincibilityBonus > 0.0f && !bDead)
+	{
+		const float Bonus = RogueliteComponent->SandevistanInvincibilityBonus;
+		const float Remaining = GetWorldTimerManager().GetTimerRemaining(InvincibleTimer);
+		bInvincible = true;
+		GetWorldTimerManager().SetTimer(InvincibleTimer, this, &ADanmakuCharacter::ResetInvincibility,
+			FMath::Max(Bonus, Remaining), false);
+		UpdatePlayerVisualColor();
+	}
+
 	UE_LOG(LogTemp, Log, TEXT("Sandevistan ended"));
 }
 
@@ -610,6 +627,14 @@ void ADanmakuCharacter::Tick(float DeltaSeconds)
 
 	// 実時間（時間低速化の影響を受けない）で発動時間を管理する
 	const double Now = FPlatformTime::Seconds();
+
+	// ポーズや長いヒッチで実時間が飛んだ場合は残り時間を保つ
+	if (LastSandevistanTickRealTime > 0.0 && (Now - LastSandevistanTickRealTime) > 0.5)
+	{
+		SandevistanStartRealTime += (Now - LastSandevistanTickRealTime);
+	}
+	LastSandevistanTickRealTime = Now;
+
 	if (Now - SandevistanStartRealTime >= SandevistanDuration)
 	{
 		EndSandevistan();
