@@ -10,6 +10,8 @@ UDanmakuRogueliteComponent::UDanmakuRogueliteComponent()
 {
 	PrimaryComponentTick.bCanEverTick = true;
 	PrimaryComponentTick.bStartWithTickEnabled = false;
+
+	BuildDefaultCards();
 }
 
 ADanmakuCharacter* UDanmakuRogueliteComponent::GetPlayer() const
@@ -88,6 +90,12 @@ void UDanmakuRogueliteComponent::ResetRogueliteUpgrades()
 	ShieldMax = 0.0f;
 	bAutoRecover = false;
 	AutoRecoverPerSecond = 0.0f;
+
+	// ダメージ累計・選択権もボス戦ごとに初期化
+	AccumulatedBossDamage = 0.0f;
+	CardSelectionsGranted = 0;
+	PendingCardSelections = 0;
+	LastBossHP = -1.0f;
 
 	ApplyUpgrades();
 
@@ -171,6 +179,173 @@ int32 UDanmakuRogueliteComponent::GetTotalCardLevels() const
 		Total += Pair.Value;
 	}
 	return Total;
+}
+
+// =====================================================================
+// カード定義・抽選
+// =====================================================================
+
+void UDanmakuRogueliteComponent::BuildDefaultCards()
+{
+	Cards.Reset();
+
+	auto AddCard = [this](const TCHAR* CardId, const TCHAR* Name, EDanmakuCardCategory Category,
+		const TCHAR* Description, EDanmakuCardEffect Effect, TArray<float> Values, bool bDisabled = false)
+	{
+		FDanmakuCardDefinition Definition;
+		Definition.CardID = FName(CardId);
+		Definition.CardName = Name;
+		Definition.Category = Category;
+		Definition.Description = Description;
+		Definition.Effect = Effect;
+		Definition.EffectValues = MoveTemp(Values);
+		Definition.bDisabled = bDisabled;
+		Cards.Add(Definition);
+	};
+
+	// ==== TECHNIQUE（黄） ====
+	AddCard(TEXT("ClockAccel"), TEXT("クロック・アクセル"), EDanmakuCardCategory::Technique,
+		TEXT("サンデヴィスタンの持続時間を延長"),
+		EDanmakuCardEffect::SandevistanDuration, { 6.0f, 7.0f, 8.0f, 9.0f, 10.0f });
+
+	// 基本クールタイムが 0 のため効果なし（未対応・抽選対象外）
+	AddCard(TEXT("ClockRecovery"), TEXT("クロック・リカバリー"), EDanmakuCardCategory::Technique,
+		TEXT("サンデヴィスタンのクールタイムを短縮（未対応）"),
+		EDanmakuCardEffect::SandevistanCooldown, { 0.1f, 0.2f, 0.3f, 0.4f, 0.5f }, true);
+
+	AddCard(TEXT("Overdrive"), TEXT("オーバードライブ"), EDanmakuCardCategory::Technique,
+		TEXT("Shift高速移動の速度を上昇"),
+		EDanmakuCardEffect::DashSpeed, { 0.05f, 0.10f, 0.15f, 0.20f, 0.25f });
+
+	AddCard(TEXT("PhaseShift"), TEXT("フェイズシフト"), EDanmakuCardCategory::Technique,
+		TEXT("サンデヴィスタン終了後の無敵時間を延長"),
+		EDanmakuCardEffect::SandevistanInvincibility, { 0.1f, 0.2f, 0.3f, 0.4f, 0.5f });
+
+	// 消費システムが存在しないため効果なし（未対応・抽選対象外）
+	AddCard(TEXT("EnergyEfficiency"), TEXT("エネルギー効率化"), EDanmakuCardCategory::Technique,
+		TEXT("サンデヴィスタンの使用負担を軽減（未対応）"),
+		EDanmakuCardEffect::SandevistanEfficiency, { 0.1f, 0.2f, 0.3f, 0.4f, 0.5f }, true);
+
+	// ==== ATTACK（赤） ====
+	AddCard(TEXT("HomingBoost"), TEXT("ホーミング・ブースト"), EDanmakuCardCategory::Attack,
+		TEXT("通常攻撃の1発あたりのダメージを増加"),
+		EDanmakuCardEffect::NormalAttackDamage, { 2.4f, 2.8f, 3.2f, 3.6f, 4.0f });
+
+	AddCard(TEXT("RapidFire"), TEXT("ラピッド・ファイア"), EDanmakuCardCategory::Attack,
+		TEXT("通常攻撃の連射速度を上昇"),
+		EDanmakuCardEffect::FireRate, { 21.0f, 22.0f, 23.0f, 24.0f, 25.0f });
+
+	AddCard(TEXT("AimAssist"), TEXT("エイム・アシスト"), EDanmakuCardCategory::Attack,
+		TEXT("通常攻撃の追尾性能を強化"),
+		EDanmakuCardEffect::HomingStrength, { 0.1f, 0.2f, 0.3f, 0.4f, 0.5f });
+
+	AddCard(TEXT("MasterBoost"), TEXT("マスター・ブースト"), EDanmakuCardCategory::Attack,
+		TEXT("ボムのダメージを増加"),
+		EDanmakuCardEffect::BombDamage, { 600.0f, 700.0f, 800.0f, 900.0f, 1000.0f });
+
+	AddCard(TEXT("EnergyCompression"), TEXT("エネルギー圧縮"), EDanmakuCardCategory::Attack,
+		TEXT("ボムのクールタイムを短縮"),
+		EDanmakuCardEffect::BombCooldown, { 27.0f, 24.0f, 21.0f, 18.0f, 15.0f });
+
+	// ==== HEAL（青緑） ====
+	AddCard(TEXT("RepairKit"), TEXT("リペア・キット"), EDanmakuCardCategory::Heal,
+		TEXT("取得時に最大HPの割合で即時回復"),
+		EDanmakuCardEffect::HealOnAcquire, { 0.10f, 0.15f, 0.20f, 0.25f, 0.30f });
+
+	AddCard(TEXT("LifeBoost"), TEXT("ライフ・ブースト"), EDanmakuCardCategory::Heal,
+		TEXT("最大HPを増加"),
+		EDanmakuCardEffect::MaxHP, { 0.10f, 0.20f, 0.30f, 0.40f, 0.50f });
+
+	AddCard(TEXT("EnergyShield"), TEXT("エネルギーシールド"), EDanmakuCardCategory::Heal,
+		TEXT("ダメージを吸収するシールドを付与"),
+		EDanmakuCardEffect::Shield, { 100.0f, 150.0f, 200.0f, 250.0f, 300.0f });
+
+	AddCard(TEXT("NanoRegen"), TEXT("ナノリジェネ"), EDanmakuCardCategory::Heal,
+		TEXT("5秒ごとに最大HPの割合を自動回復"),
+		EDanmakuCardEffect::AutoRecover, { 0.01f, 0.02f, 0.03f, 0.04f, 0.05f });
+
+	AddCard(TEXT("SafetyNet"), TEXT("セーフティネット"), EDanmakuCardCategory::Heal,
+		TEXT("HP30%以下で受けるダメージを1回無効化"),
+		EDanmakuCardEffect::SafetyNet, { 0.0f, 60.0f, 50.0f, 40.0f, 30.0f });
+
+	UE_LOG(LogTemp, Log, TEXT("Roguelite card pool built: %d cards"), Cards.Num());
+}
+
+FDanmakuCardChoice UDanmakuRogueliteComponent::MakeCardChoice(const FDanmakuCardDefinition& Definition) const
+{
+	FDanmakuCardChoice Choice;
+	Choice.CardID = Definition.CardID;
+	Choice.CardName = Definition.CardName;
+	Choice.Category = Definition.Category;
+	Choice.Description = Definition.Description;
+	Choice.CurrentLevel = GetCardLevel(Definition.CardID);
+	Choice.NextLevel = FMath::Min(Choice.CurrentLevel + 1, Definition.MaxLevel);
+	Choice.CurrentValue = Definition.GetEffectValue(Choice.CurrentLevel);
+	Choice.NextValue = Definition.GetEffectValue(Choice.NextLevel);
+	Choice.bMaxLevel = Definition.IsMaxLevel(Choice.CurrentLevel);
+	return Choice;
+}
+
+TArray<FDanmakuCardChoice> UDanmakuRogueliteComponent::DrawCardChoices(int32 Count)
+{
+	TArray<FDanmakuCardChoice> Choices;
+	TArray<FName> UsedIds;
+
+	const int32 Desired = FMath::Max(1, Count);
+	int32 Guard = 0;
+
+	while (Choices.Num() < Desired && Guard < 200)
+	{
+		++Guard;
+
+		// カテゴリーは均等抽選（連続回避などの補正は入れない）
+		const EDanmakuCardCategory Category =
+			static_cast<EDanmakuCardCategory>(FMath::RandRange(0, 2));
+
+		auto GatherCandidates = [this, &UsedIds](EDanmakuCardCategory InCategory,
+			TArray<const FDanmakuCardDefinition*>& Out)
+		{
+			for (const FDanmakuCardDefinition& Definition : Cards)
+			{
+				if (Definition.bDisabled || Definition.Category != InCategory)
+				{
+					continue;
+				}
+				if (UsedIds.Contains(Definition.CardID))
+				{
+					continue; // 同一カードの重複表示を禁止
+				}
+				if (Definition.IsMaxLevel(GetCardLevel(Definition.CardID)))
+				{
+					continue; // Lv5 は抽選対象外
+				}
+				Out.Add(&Definition);
+			}
+		};
+
+		TArray<const FDanmakuCardDefinition*> Candidates;
+		GatherCandidates(Category, Candidates);
+
+		// そのカテゴリーに候補が無ければ残りのカテゴリーから補完
+		if (Candidates.Num() == 0)
+		{
+			for (uint8 Index = 0; Index < 3; ++Index)
+			{
+				GatherCandidates(static_cast<EDanmakuCardCategory>(Index), Candidates);
+			}
+		}
+
+		if (Candidates.Num() == 0)
+		{
+			break; // 全カードが Lv5（または無効）
+		}
+
+		const FDanmakuCardDefinition* Pick = Candidates[FMath::RandRange(0, Candidates.Num() - 1)];
+		UsedIds.Add(Pick->CardID);
+		Choices.Add(MakeCardChoice(*Pick));
+	}
+
+	return Choices;
 }
 
 // =====================================================================
@@ -266,6 +441,7 @@ void UDanmakuRogueliteComponent::BindBossEvents()
 	if (Boss)
 	{
 		BoundBoss = Boss;
+		LastBossHP = Boss->GetCurrentHP();
 		Boss->OnBossHealthChanged.AddDynamic(this, &UDanmakuRogueliteComponent::HandleBossHealthChanged);
 	}
 }
@@ -284,8 +460,65 @@ void UDanmakuRogueliteComponent::HandleBossHealthChanged(float CurrentHealth, fl
 	// ボス撃破でボス戦終了 → カード・強化をすべてリセット
 	if (CurrentHealth <= 0.0f)
 	{
+		LastBossHP = CurrentHealth;
 		EndRogueliteRun();
+		return;
 	}
+
+	// HP の差分＝実際に与えたダメージのみを累計する
+	if (LastBossHP >= 0.0f && CurrentHealth < LastBossHP)
+	{
+		AddBossDamage(LastBossHP - CurrentHealth);
+	}
+	LastBossHP = CurrentHealth;
+}
+
+void UDanmakuRogueliteComponent::AddBossDamage(float Damage)
+{
+	if (Damage <= 0.0f || !bRunActive || DamagePerSelection <= 0.0f)
+	{
+		return;
+	}
+
+	AccumulatedBossDamage += Damage;
+
+	// 1,000 ごとに選択権を付与。1回の攻撃で複数閾値を超えても失わない。
+	const int32 ThresholdsReached = FMath::FloorToInt(AccumulatedBossDamage / DamagePerSelection);
+	bool bChanged = false;
+	while (CardSelectionsGranted < ThresholdsReached)
+	{
+		++CardSelectionsGranted;
+		++PendingCardSelections;
+		bChanged = true;
+	}
+
+	if (bChanged)
+	{
+		OnCardSelectionsChanged.Broadcast();
+		UE_LOG(LogTemp, Log, TEXT("Card selection granted (pending %d, accumulated %.0f)"),
+			PendingCardSelections, AccumulatedBossDamage);
+	}
+}
+
+void UDanmakuRogueliteComponent::ConsumePendingSelection()
+{
+	if (PendingCardSelections > 0)
+	{
+		--PendingCardSelections;
+		OnCardSelectionsChanged.Broadcast();
+	}
+}
+
+bool UDanmakuRogueliteComponent::HasDrawableCards() const
+{
+	for (const FDanmakuCardDefinition& Definition : Cards)
+	{
+		if (!Definition.bDisabled && !Definition.IsMaxLevel(GetCardLevel(Definition.CardID)))
+		{
+			return true;
+		}
+	}
+	return false;
 }
 
 void UDanmakuRogueliteComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)

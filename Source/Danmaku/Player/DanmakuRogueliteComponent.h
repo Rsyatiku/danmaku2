@@ -8,6 +8,114 @@ class ADanmakuBoss;
 class ADanmakuCharacter;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnRogueliteRunEnded);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnCardSelectionsChanged);
+
+/** カードのカテゴリー。 */
+UENUM(BlueprintType)
+enum class EDanmakuCardCategory : uint8
+{
+	Technique,
+	Attack,
+	Heal
+};
+
+/** カードの効果タイプ。 */
+UENUM(BlueprintType)
+enum class EDanmakuCardEffect : uint8
+{
+	SandevistanDuration,
+	SandevistanCooldown,
+	DashSpeed,
+	SandevistanInvincibility,
+	SandevistanEfficiency,
+	NormalAttackDamage,
+	FireRate,
+	HomingStrength,
+	BombDamage,
+	BombCooldown,
+	HealOnAcquire,
+	MaxHP,
+	Shield,
+	AutoRecover,
+	SafetyNet
+};
+
+/** カードの定義データ（効果処理とは分離して管理）。 */
+USTRUCT(BlueprintType)
+struct FDanmakuCardDefinition
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Card")
+	FName CardID;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Card")
+	FString CardName;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Card")
+	EDanmakuCardCategory Category = EDanmakuCardCategory::Attack;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Card")
+	FString Description;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Card")
+	EDanmakuCardEffect Effect = EDanmakuCardEffect::NormalAttackDamage;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Card")
+	int32 MaxLevel = 5;
+
+	/** Lv1〜Lv5 の効果値。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Card")
+	TArray<float> EffectValues;
+
+	/** 未対応カードは抽選対象から除外する。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Card")
+	bool bDisabled = false;
+
+	float GetEffectValue(int32 Level) const
+	{
+		return EffectValues.IsValidIndex(Level - 1) ? EffectValues[Level - 1] : 0.0f;
+	}
+
+	bool IsMaxLevel(int32 Level) const
+	{
+		return Level >= MaxLevel;
+	}
+};
+
+/** 抽選で提示するカード1枚分の情報（UI表示用）。 */
+USTRUCT(BlueprintType)
+struct FDanmakuCardChoice
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "Danmaku|Card")
+	FName CardID;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Danmaku|Card")
+	FString CardName;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Danmaku|Card")
+	EDanmakuCardCategory Category = EDanmakuCardCategory::Attack;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Danmaku|Card")
+	FString Description;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Danmaku|Card")
+	int32 CurrentLevel = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Danmaku|Card")
+	int32 NextLevel = 1;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Danmaku|Card")
+	float CurrentValue = 0.0f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Danmaku|Card")
+	float NextValue = 0.0f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Danmaku|Card")
+	bool bMaxLevel = false;
+};
 
 /**
  * ローグライト強化のリセット管理コンポーネント。
@@ -83,6 +191,56 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Danmaku|Roguelite")
 	float AbsorbDamage(float DamageAmount);
 
+	// ==== カード定義・抽選 ====
+	/** カード定義（初期値は15種。Details で編集可能）。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Roguelite|Cards")
+	TArray<FDanmakuCardDefinition> Cards;
+
+	/** 1回のカード選択に必要な累計ダメージ。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Roguelite|Cards")
+	float DamagePerSelection = 1000.0f;
+
+	/** ボスへ与えた実ダメージの累計。 */
+	UPROPERTY(BlueprintReadOnly, Category = "Danmaku|Roguelite|Cards")
+	float AccumulatedBossDamage = 0.0f;
+
+	/** これまでに獲得した選択回数。 */
+	UPROPERTY(BlueprintReadOnly, Category = "Danmaku|Roguelite|Cards")
+	int32 CardSelectionsGranted = 0;
+
+	/** 未処理のカード選択回数。 */
+	UPROPERTY(BlueprintReadOnly, Category = "Danmaku|Roguelite|Cards")
+	int32 PendingCardSelections = 0;
+
+	/** 選択待ちが変化したときに通知する（UI接続用）。 */
+	UPROPERTY(BlueprintAssignable, Category = "Danmaku|Roguelite|Cards")
+	FOnCardSelectionsChanged OnCardSelectionsChanged;
+
+	/** 抽選で候補を最大 Count 枚生成する。全カードが Lv5 なら空。 */
+	UFUNCTION(BlueprintCallable, Category = "Danmaku|Roguelite|Cards")
+	TArray<FDanmakuCardChoice> DrawCardChoices(int32 Count = 3);
+
+	/** ボスへの実ダメージを累計し、1,000ごとに選択権を付与する。 */
+	UFUNCTION(BlueprintCallable, Category = "Danmaku|Roguelite|Cards")
+	void AddBossDamage(float Damage);
+
+	/** 選択を1回処理済みにする（UIで選択したときに呼ぶ）。 */
+	UFUNCTION(BlueprintCallable, Category = "Danmaku|Roguelite|Cards")
+	void ConsumePendingSelection();
+
+	UFUNCTION(BlueprintPure, Category = "Danmaku|Roguelite|Cards")
+	int32 GetPendingCardSelections() const { return PendingCardSelections; }
+
+	UFUNCTION(BlueprintPure, Category = "Danmaku|Roguelite|Cards")
+	int32 GetCardSelectionsGranted() const { return CardSelectionsGranted; }
+
+	UFUNCTION(BlueprintPure, Category = "Danmaku|Roguelite|Cards")
+	float GetAccumulatedBossDamage() const { return AccumulatedBossDamage; }
+
+	/** 抽選可能なカードが残っているか。 */
+	UFUNCTION(BlueprintPure, Category = "Danmaku|Roguelite|Cards")
+	bool HasDrawableCards() const;
+
 	/** カード選択処理を停止し UI を閉じるための状態。 */
 	UFUNCTION(BlueprintCallable, Category = "Danmaku|Roguelite")
 	void CloseCardSelection();
@@ -141,6 +299,12 @@ protected:
 	/** 基本ステータスをプレイヤーから取得する。 */
 	void CaptureBaseStats();
 
+	/** 15種のカード定義を作成する。 */
+	void BuildDefaultCards();
+
+	/** カード1枚分の表示情報を作る。 */
+	FDanmakuCardChoice MakeCardChoice(const FDanmakuCardDefinition& Definition) const;
+
 	/** 現在の強化値をプレイヤーへ反映する。 */
 	void ApplyUpgrades();
 
@@ -175,4 +339,7 @@ protected:
 	float BaseBombDamage = 500.0f;
 
 	bool bBaseCaptured = false;
+
+	/** 直前に観測したボスHP（実ダメージ差分の計算用）。 */
+	float LastBossHP = -1.0f;
 };
