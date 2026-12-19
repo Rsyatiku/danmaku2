@@ -97,16 +97,16 @@ ADanmakuCharacter::ADanmakuCharacter()
 	if (VFXComponent)
 	{
 		VFXComponent->bAutoMoveEffect = true;
-		VFXComponent->Effects.Add(TEXT("Move"), FDanmakuVFXEntry());
-		VFXComponent->Effects.Add(TEXT("Dash"), FDanmakuVFXEntry());
-		VFXComponent->Effects.Add(TEXT("TimeSlow"), FDanmakuVFXEntry());
-		VFXComponent->Effects.Add(TEXT("Damage"), FDanmakuVFXEntry());
-		VFXComponent->Effects.Add(TEXT("Bomb"), FDanmakuVFXEntry());
-		VFXComponent->Effects.Add(TEXT("CardSelect"), FDanmakuVFXEntry());
-		VFXComponent->Effects.Add(TEXT("CardUpgrade"), FDanmakuVFXEntry());
-		VFXComponent->Effects.Add(TEXT("CardHeal"), FDanmakuVFXEntry());
-		VFXComponent->Effects.Add(TEXT("CardShield"), FDanmakuVFXEntry());
-		VFXComponent->Effects.Add(TEXT("CardSafetyNet"), FDanmakuVFXEntry());
+		VFXComponent->Effects.Add(TEXT("Player_Move"), FDanmakuVFXEntry());
+		VFXComponent->Effects.Add(TEXT("Player_Dash"), FDanmakuVFXEntry());
+		VFXComponent->Effects.Add(TEXT("Time_Slow"), FDanmakuVFXEntry());
+		VFXComponent->Effects.Add(TEXT("Player_Damage"), FDanmakuVFXEntry());
+		VFXComponent->Effects.Add(TEXT("Player_Bomb"), FDanmakuVFXEntry());
+		VFXComponent->Effects.Add(TEXT("Card_Select"), FDanmakuVFXEntry());
+		VFXComponent->Effects.Add(TEXT("Card_Upgrade"), FDanmakuVFXEntry());
+		VFXComponent->Effects.Add(TEXT("Card_Heal"), FDanmakuVFXEntry());
+		VFXComponent->Effects.Add(TEXT("Card_Shield"), FDanmakuVFXEntry());
+		VFXComponent->Effects.Add(TEXT("Card_SafetyNet"), FDanmakuVFXEntry());
 	}
 }
 
@@ -348,7 +348,7 @@ void ADanmakuCharacter::StartDash(const FInputActionValue& Value)
 
 	if (VFXComponent)
 	{
-		VFXComponent->PlayEffectWithColor(TEXT("Dash"), FLinearColor(0.4f, 0.8f, 1.0f, 1.0f));
+		VFXComponent->PlayEffectWithColor(TEXT("Player_Dash"), FLinearColor(0.4f, 0.8f, 1.0f, 1.0f));
 	}
 }
 
@@ -359,7 +359,7 @@ void ADanmakuCharacter::StopDash(const FInputActionValue& Value)
 
 	if (VFXComponent)
 	{
-		VFXComponent->StopEffect(TEXT("Dash"));
+		VFXComponent->StopEffect(TEXT("Player_Dash"));
 	}
 }
 
@@ -396,7 +396,7 @@ float ADanmakuCharacter::TakeDamage(float DamageAmount, FDamageEvent const& Dama
 
 	if (VFXComponent && AppliedDamage > 0.0f)
 	{
-		VFXComponent->PlayEffectWithColor(TEXT("Damage"), FLinearColor(1.0f, 0.3f, 0.2f, 1.0f));
+		VFXComponent->PlayEffectWithColor(TEXT("Player_Damage"), FLinearColor(1.0f, 0.3f, 0.2f, 1.0f));
 	}
 
 	bInvincible = true;
@@ -546,7 +546,7 @@ void ADanmakuCharacter::ActivateSandevistan()
 
 	if (VFXComponent)
 	{
-		VFXComponent->PlayEffectWithColor(TEXT("TimeSlow"), FLinearColor(1.0f, 0.9f, 0.1f, 1.0f));
+		VFXComponent->PlayEffectWithColor(TEXT("Time_Slow"), FLinearColor(1.0f, 0.9f, 0.1f, 1.0f));
 	}
 
 	UE_LOG(LogTemp, Log, TEXT("Sandevistan activated (time %.2f, duration %.1fs)"), Slow, SandevistanDuration);
@@ -593,7 +593,7 @@ void ADanmakuCharacter::EndSandevistan()
 
 	if (VFXComponent)
 	{
-		VFXComponent->StopEffect(TEXT("TimeSlow"));
+		VFXComponent->StopEffect(TEXT("Time_Slow"));
 	}
 
 	// フェイズシフト: 終了後に追加の無敵時間を付与（カード未取得なら何もしない）
@@ -846,7 +846,7 @@ void ADanmakuCharacter::ActivateBomb()
 
 	if (VFXComponent)
 	{
-		VFXComponent->PlayEffectWithColor(TEXT("Bomb"), FLinearColor(0.2f, 0.7f, 1.0f, 1.0f));
+		VFXComponent->PlayEffectWithColor(TEXT("Player_Bomb"), FLinearColor(0.2f, 0.7f, 1.0f, 1.0f));
 	}
 
 	BombReadyTime = World->GetTimeSeconds() + BombCooldown;
@@ -871,7 +871,7 @@ void ADanmakuCharacter::EndBomb()
 
 	if (VFXComponent)
 	{
-		VFXComponent->StopEffect(TEXT("Bomb"));
+		VFXComponent->StopEffect(TEXT("Player_Bomb"));
 	}
 
 	UE_LOG(LogTemp, Log, TEXT("Bomb finished; invincibility cleared"));

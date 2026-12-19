@@ -314,12 +314,12 @@ void UDanmakuRogueliteComponent::ApplyAcquireEffects(FName CardID, int32 Level)
 	{
 	case EDanmakuCardEffect::HealOnAcquire:
 		Player->CurrentHP = FMath::Min(Player->MaxHP, Player->CurrentHP + Player->MaxHP * Value);
-		PlayCardVFX(TEXT("CardHeal"), FLinearColor(0.2f, 1.0f, 0.6f, 1.0f));
+		PlayCardVFX(TEXT("Card_Heal"), FLinearColor(0.2f, 1.0f, 0.6f, 1.0f));
 		break;
 	case EDanmakuCardEffect::Shield:
 		ShieldMax = Value;
 		Shield = Value;
-		PlayCardVFX(TEXT("CardShield"), FLinearColor(0.2f, 0.8f, 1.0f, 1.0f));
+		PlayCardVFX(TEXT("Card_Shield"), FLinearColor(0.2f, 0.8f, 1.0f, 1.0f));
 		break;
 	case EDanmakuCardEffect::SafetyNet:
 		bSafetyNetArmed = true;
@@ -328,7 +328,7 @@ void UDanmakuRogueliteComponent::ApplyAcquireEffects(FName CardID, int32 Level)
 		break;
 	}
 
-	PlayCardVFX(TEXT("CardUpgrade"), FLinearColor(1.0f, 0.9f, 0.3f, 1.0f));
+	PlayCardVFX(TEXT("Card_Upgrade"), FLinearColor(1.0f, 0.9f, 0.3f, 1.0f));
 }
 
 void UDanmakuRogueliteComponent::ApplyCardChoice(FName CardID)
@@ -338,7 +338,7 @@ void UDanmakuRogueliteComponent::ApplyCardChoice(FName CardID)
 		return;
 	}
 
-	PlayCardVFX(TEXT("CardSelect"), FLinearColor(1.0f, 0.95f, 0.5f, 1.0f));
+	PlayCardVFX(TEXT("Card_Select"), FLinearColor(1.0f, 0.95f, 0.5f, 1.0f));
 	SetCardLevel(CardID, GetCardLevel(CardID) + 1);
 	ConsumePendingSelection();
 }
@@ -774,7 +774,7 @@ bool UDanmakuRogueliteComponent::TryTriggerSafetyNet()
 		SafetyNetReadyTime = Now + SafetyNetCooldownValue;
 	}
 
-	PlayCardVFX(TEXT("CardSafetyNet"), FLinearColor(0.3f, 1.0f, 0.9f, 1.0f));
+	PlayCardVFX(TEXT("Card_SafetyNet"), FLinearColor(0.3f, 1.0f, 0.9f, 1.0f));
 	UE_LOG(LogTemp, Log, TEXT("Safety net triggered (cooldown %.0fs)"), SafetyNetCooldownValue);
 	return true;
 }

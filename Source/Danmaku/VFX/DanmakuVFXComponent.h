@@ -108,7 +108,7 @@ public:
 	bool bAutoMoveEffect = false;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|VFX")
-	FName MoveEffectId = TEXT("Move");
+	FName MoveEffectId = TEXT("Player_Move");
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|VFX")
 	float MoveSpeedThreshold = 50.0f;
@@ -174,7 +174,7 @@ protected:
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
 	FDanmakuVFXEntry* FindEntry(FName EffectId);
-	UNiagaraSystem* ResolveSystem(FName EffectId) const;
+	UNiagaraSystem* ResolveSystem(FName EffectId);
 
 	UNiagaraComponent* SpawnEffectInternal(FName EffectId, const FDanmakuVFXStyle& Style,
 		bool bAttachToOwner, FName SocketName, const FVector& Location, const FRotator& Rotation);
@@ -185,6 +185,10 @@ protected:
 
 	UPROPERTY()
 	TArray<FDanmakuVFXActiveInstance> ActiveInstances;
+
+	/** 解決済みシステムのキャッシュ。 */
+	UPROPERTY()
+	TMap<FName, TObjectPtr<UNiagaraSystem>> ResolvedSystemCache;
 
 	bool bMoveEffectPlaying = false;
 };

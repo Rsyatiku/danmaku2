@@ -38,11 +38,35 @@ FDanmakuVFXEntry* UDanmakuVFXComponent::FindEntry(FName EffectId)
 	return Effects.Find(EffectId);
 }
 
-UNiagaraSystem* UDanmakuVFXComponent::ResolveSystem(FName EffectId) const
+UNiagaraSystem* UDanmakuVFXComponent::ResolveSystem(FName EffectId)
 {
+	// キャッシュ済み
+	if (const TObjectPtr<UNiagaraSystem>* Cached = ResolvedSystemCache.Find(EffectId))
+	{
+		return Cached->Get();
+	}
+
+	UNiagaraSystem* System = nullptr;
+
 	const FDanmakuVFXEntry* Entry = Effects.Find(EffectId);
-	// アセット未設定なら安全にスキップ
-	return (Entry && !Entry->System.IsNull()) ? Entry->System.LoadSynchronous() : nullptr;
+	if (Entry && !Entry->System.IsNull())
+	{
+		System = Entry->System.LoadSynchronous();
+	}
+
+	// 未設定なら命名規則で検索: /Game/Danmaku/VFX/NS_{EffectId}
+	if (!System)
+	{
+		const FString Name = EffectId.ToString();
+		const FString Path = FString::Printf(TEXT("/Game/Danmaku/VFX/NS_%s.NS_%s"), *Name, *Name);
+		System = LoadObject<UNiagaraSystem>(nullptr, *Path);
+	}
+
+	if (System)
+	{
+		ResolvedSystemCache.Add(EffectId, System);
+	}
+	return System;
 }
 
 void UDanmakuVFXComponent::RegisterEffect(FName EffectId, UNiagaraSystem* System, bool bLooping, int32 MaxInstances, float MaxLifetime)

@@ -36,9 +36,9 @@ ADanmakuBoss::ADanmakuBoss()
 	VFXComponent = CreateDefaultSubobject<UDanmakuVFXComponent>(TEXT("VFXComponent"));
 	if (VFXComponent)
 	{
-		VFXComponent->Effects.Add(TEXT("Aura"), FDanmakuVFXEntry());
-		VFXComponent->Effects.Add(TEXT("Transform"), FDanmakuVFXEntry());
-		VFXComponent->Effects.Add(TEXT("Charge"), FDanmakuVFXEntry());
+		VFXComponent->Effects.Add(TEXT("Boss_Aura"), FDanmakuVFXEntry());
+		VFXComponent->Effects.Add(TEXT("Boss_Transform"), FDanmakuVFXEntry());
+		VFXComponent->Effects.Add(TEXT("Boss_Charge"), FDanmakuVFXEntry());
 	}
 
 	// 形態ごとのオーラ色: 青白 → 紫青 → 赤白 → 赤紫白
@@ -91,7 +91,7 @@ void ADanmakuBoss::BeginPlay()
 	// 第1形態のオーラ演出
 	if (VFXComponent)
 	{
-		VFXComponent->PlayEffectWithColor(TEXT("Aura"), PhaseAuraColors.IsValidIndex(0) ? PhaseAuraColors[0] : FLinearColor::White);
+		VFXComponent->PlayEffectWithColor(TEXT("Boss_Aura"), PhaseAuraColors.IsValidIndex(0) ? PhaseAuraColors[0] : FLinearColor::White);
 	}
 }
 
@@ -107,9 +107,9 @@ void ADanmakuBoss::NotifyPhaseVisual(int32 PhaseIndex)
 		: FLinearColor::White;
 
 	// 変化エフェクトを出し、オーラを新形態の色で張り直す
-	VFXComponent->PlayEffectWithColor(TEXT("Transform"), Color);
-	VFXComponent->StopEffect(TEXT("Aura"));
-	VFXComponent->PlayEffectWithColor(TEXT("Aura"), Color);
+	VFXComponent->PlayEffectWithColor(TEXT("Boss_Transform"), Color);
+	VFXComponent->StopEffect(TEXT("Boss_Aura"));
+	VFXComponent->PlayEffectWithColor(TEXT("Boss_Aura"), Color);
 }
 
 float ADanmakuBoss::TakeDamage(float DamageAmount, FDamageEvent const& DamageEvent, AController* EventInstigator, AActor* DamageCauser)
