@@ -9,6 +9,7 @@ class ADanmakuBoss;
 class ADanmakuHomingBullet;
 class ADanmakuPlayerLaser;
 class UCameraComponent;
+class UDanmakuRogueliteComponent;
 class UInputAction;
 class UMaterialInstanceDynamic;
 class UInputMappingContext;
@@ -249,6 +250,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Danmaku|Attack")
 	ADanmakuBoss* FindNearestEnemy() const;
 
+	/** ローグライト強化のリセット管理コンポーネント。 */
+	UFUNCTION(BlueprintPure, Category = "Danmaku|Roguelite")
+	UDanmakuRogueliteComponent* GetRogueliteComponent() const { return RogueliteComponent; }
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
@@ -280,6 +285,10 @@ protected:
 	/** プレイヤーの視認用の簡易メッシュ（後でBPで差し替え可能）。 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Danmaku|Visual")
 	TObjectPtr<UStaticMeshComponent> BodyMesh;
+
+	/** ローグライト強化のリセット管理。 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Danmaku|Roguelite")
+	TObjectPtr<UDanmakuRogueliteComponent> RogueliteComponent;
 
 	// ==== Input（BP側でアセットを割り当て） ====
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Danmaku|Input")

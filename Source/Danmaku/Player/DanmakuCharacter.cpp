@@ -19,6 +19,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Player/DanmakuPlayerLaser.h"
+#include "Player/DanmakuRogueliteComponent.h"
 #include "Projectile/DanmakuHomingBullet.h"
 #include "TimerManager.h"
 #include "UObject/ConstructorHelpers.h"
@@ -86,6 +87,9 @@ ADanmakuCharacter::ADanmakuCharacter()
 	SandevistanAuraLight->SetLightColor(FLinearColor(1.0f, 0.8f, 0.15f));
 	SandevistanAuraLight->SetAttenuationRadius(1200.0f);
 	SandevistanAuraLight->SetIntensity(8000.0f);
+
+	// ローグライト強化のリセット管理
+	RogueliteComponent = CreateDefaultSubobject<UDanmakuRogueliteComponent>(TEXT("RogueliteComponent"));
 }
 
 void ADanmakuCharacter::BeginPlay()
@@ -103,6 +107,12 @@ void ADanmakuCharacter::BeginPlay()
 	{
 		MoveComp->JumpZVelocity = JumpVelocity;
 		MoveComp->AirControl = AirControl;
+	}
+
+	// ボス戦開始: ローグライトのカード・強化状態を初期化
+	if (RogueliteComponent)
+	{
+		RogueliteComponent->InitializeRogueliteRun();
 	}
 }
 
@@ -343,6 +353,16 @@ float ADanmakuCharacter::TakeDamage(float DamageAmount, FDamageEvent const& Dama
 		return 0.0f;
 	}
 
+	// ローグライトのシールドでダメージを吸収
+	if (RogueliteComponent)
+	{
+		DamageAmount = RogueliteComponent->AbsorbDamage(DamageAmount);
+		if (DamageAmount <= 0.0f)
+		{
+			return 0.0f;
+		}
+	}
+
 	const float AppliedDamage = Super::TakeDamage(DamageAmount, DamageEvent, EventInstigator, DamageCauser);
 	CurrentHP = FMath::Clamp(CurrentHP - AppliedDamage, 0.0f, MaxHP);
 
@@ -361,6 +381,11 @@ float ADanmakuCharacter::TakeDamage(float DamageAmount, FDamageEvent const& Dama
 		bDead = true;
 		// 発動中に死亡した場合は時間倍率などを必ず元に戻す
 		EndSandevistan();
+		// 敗北: ローグライトのカード・強化を終了
+		if (RogueliteComponent)
+		{
+			RogueliteComponent->EndRogueliteRun();
+		}
 		if (UCharacterMovementComponent* MoveComp = GetCharacterMovement())
 		{
 			MoveComp->DisableMovement();
