@@ -11,7 +11,7 @@
 
 ADanmakuLaser::ADanmakuLaser()
 {
-	PrimaryActorTick.bCanEverTick = false;
+	PrimaryActorTick.bCanEverTick = true;
 
 	Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	RootComponent = Root;
@@ -58,6 +58,23 @@ ADanmakuLaser::ADanmakuLaser()
 	if (GlowMaterial.Succeeded())
 	{
 		CoreBeamMesh->SetMaterial(0, GlowMaterial.Object);
+	}
+
+	// チャージ中の発光球（プレイヤーのボムと同じ演出）
+	ChargeMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ChargeMesh"));
+	ChargeMesh->SetupAttachment(Root);
+	ChargeMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	ChargeMesh->SetGenerateOverlapEvents(false);
+	ChargeMesh->SetCastShadow(false);
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> SphereMesh(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+	if (SphereMesh.Succeeded())
+	{
+		ChargeMesh->SetStaticMesh(SphereMesh.Object);
+		ChargeMesh->SetRelativeScale3D(FVector(1.5f));
+	}
+	if (GlowMaterial.Succeeded())
+	{
+		ChargeMesh->SetMaterial(0, GlowMaterial.Object);
 	}
 
 	DamageBox = CreateDefaultSubobject<UBoxComponent>(TEXT("DamageBox"));
@@ -124,11 +141,93 @@ void ADanmakuLaser::BeginPlay()
 		}
 	}
 
+	if (ChargeMesh)
+	{
+		if (UMaterialInterface* ChargeBase = ChargeMesh->GetMaterial(0))
+		{
+			ChargeMID = UMaterialInstanceDynamic::Create(ChargeBase, this);
+			if (ChargeMID)
+			{
+				ChargeMesh->SetMaterial(0, ChargeMID);
+				ChargeMID->SetVectorParameterValue(TEXT("Color"), BeamColor);
+				ChargeMID->SetVectorParameterValue(TEXT("BaseColor"), BeamColor);
+			}
+		}
+	}
+
+	bCharging = true;
+	bFiring = false;
+
 	SetLifeSpan(ChargeTime + FireTime + 1.0f);
 	GetWorldTimerManager().SetTimer(ChargeTimer, this, &ADanmakuLaser::StartFiring, ChargeTime, false);
 
 	UE_LOG(LogTemp, Log, TEXT("Laser charging: %.2fs, firing: %.2fs, length: %.0f, thickness: %.0f"),
 		ChargeTime, FireTime, Length, Thickness);
+}
+
+void ADanmakuLaser::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	const float T = World->GetTimeSeconds();
+
+	if (bCharging)
+	{
+		// プレイヤーのボムと同じ動き: 発光球が脈動・回転し、予告ビームも明滅する
+		if (ChargeMesh)
+		{
+			const float Pulse = 2.2f + 1.0f * FMath::Sin(T * 22.0f);
+			ChargeMesh->SetRelativeScale3D(FVector(Pulse));
+			ChargeMesh->AddLocalRotation(FRotator(0.0f, 360.0f * DeltaSeconds, 90.0f * DeltaSeconds));
+		}
+
+		const float PreviewWidth = FMath::Max(5.0f,
+			Thickness * (0.10f + 0.04f * (0.5f + 0.5f * FMath::Sin(T * 18.0f))));
+		UpdateBeamTransform(PreviewWidth);
+
+		const float Glow = 1.5f + 2.0f * (0.5f + 0.5f * FMath::Sin(T * 18.0f));
+		if (ChargeMID)
+		{
+			const FLinearColor C(BeamColor.R * Glow, BeamColor.G * Glow, BeamColor.B * Glow, 1.0f);
+			ChargeMID->SetVectorParameterValue(TEXT("Color"), C);
+			ChargeMID->SetVectorParameterValue(TEXT("BaseColor"), C);
+		}
+		if (BeamMID)
+		{
+			const FLinearColor C(BeamColor.R * Glow * 0.5f, BeamColor.G * Glow * 0.5f, BeamColor.B * Glow * 0.5f, 1.0f);
+			BeamMID->SetVectorParameterValue(TEXT("Color"), C);
+			BeamMID->SetVectorParameterValue(TEXT("BaseColor"), C);
+		}
+	}
+	else if (bFiring)
+	{
+		// 照射中は太さと明るさを脈動させる（色は維持）
+		const float Pulse01 = 0.5f + 0.5f * FMath::Sin(T * 35.0f);
+		UpdateBeamTransform(Thickness * (0.95f + 0.12f * Pulse01));
+
+		const float Glow = 0.8f + 0.5f * Pulse01;
+		if (BeamMID)
+		{
+			const FLinearColor C(BeamColor.R * Glow, BeamColor.G * Glow, BeamColor.B * Glow, 1.0f);
+			BeamMID->SetVectorParameterValue(TEXT("Color"), C);
+		}
+		if (MidBeamMID)
+		{
+			const FLinearColor C(MidBeamColor.R * Glow, MidBeamColor.G * Glow, MidBeamColor.B * Glow, 1.0f);
+			MidBeamMID->SetVectorParameterValue(TEXT("Color"), C);
+		}
+		if (CoreBeamMID)
+		{
+			const FLinearColor C(CoreBeamColor.R * Glow, CoreBeamColor.G * Glow, CoreBeamColor.B * Glow, 1.0f);
+			CoreBeamMID->SetVectorParameterValue(TEXT("Color"), C);
+		}
+	}
 }
 
 void ADanmakuLaser::ApplyBeamColor(const FLinearColor& InColor)
@@ -194,6 +293,13 @@ void ADanmakuLaser::UpdateBeamTransform(float InThickness)
 
 void ADanmakuLaser::StartFiring()
 {
+	bCharging = false;
+	bFiring = true;
+	if (ChargeMesh)
+	{
+		ChargeMesh->SetVisibility(false);
+	}
+
 	UpdateBeamTransform(Thickness);
 	DamageBox->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 
@@ -208,6 +314,7 @@ void ADanmakuLaser::StopFiring()
 {
 	GetWorldTimerManager().ClearTimer(DamageTimer);
 	DamageBox->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	bFiring = false;
 
 	UE_LOG(LogTemp, Log, TEXT("Laser firing end"));
 

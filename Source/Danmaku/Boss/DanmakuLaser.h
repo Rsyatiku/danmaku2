@@ -69,6 +69,7 @@ public:
 
 protected:
 	virtual void BeginPlay() override;
+	virtual void Tick(float DeltaSeconds) override;
 
 	UFUNCTION()
 	void StartFiring();
@@ -101,6 +102,10 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Danmaku|Laser")
 	TObjectPtr<UStaticMeshComponent> CoreBeamMesh;
 
+	/** チャージ中に表示する発光球（プレイヤーのボムと同じ動き）。 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Danmaku|Laser")
+	TObjectPtr<UStaticMeshComponent> ChargeMesh;
+
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Danmaku|Laser")
 	TObjectPtr<UBoxComponent> DamageBox;
 
@@ -113,10 +118,15 @@ protected:
 	UPROPERTY()
 	TObjectPtr<UMaterialInstanceDynamic> CoreBeamMID;
 
+	UPROPERTY()
+	TObjectPtr<UMaterialInstanceDynamic> ChargeMID;
+
 	FTimerHandle ChargeTimer;
 	FTimerHandle FireTimer;
 	FTimerHandle DamageTimer;
 	FTimerHandle FadeTimer;
 
 	float FadeElapsed = 0.0f;
+	bool bCharging = true;
+	bool bFiring = false;
 };

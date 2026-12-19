@@ -96,8 +96,6 @@ ADanmakuCharacter::ADanmakuCharacter()
 	VFXComponent = CreateDefaultSubobject<UDanmakuVFXComponent>(TEXT("VFXComponent"));
 	if (VFXComponent)
 	{
-		VFXComponent->bAutoMoveEffect = true;
-		VFXComponent->Effects.Add(TEXT("Player_Move"), FDanmakuVFXEntry());
 		VFXComponent->Effects.Add(TEXT("Player_Dash"), FDanmakuVFXEntry());
 		VFXComponent->Effects.Add(TEXT("Time_Slow"), FDanmakuVFXEntry());
 		VFXComponent->Effects.Add(TEXT("Player_Damage"), FDanmakuVFXEntry());
