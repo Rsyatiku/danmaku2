@@ -43,6 +43,14 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Laser")
 	float DamageInterval = 0.5f;
 
+	/** ビームの色（発光マテリアルに適用）。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Laser")
+	FLinearColor BeamColor = FLinearColor(1.0f, 0.0f, 0.0f, 1.0f);
+
+	/** 生成後にビーム色を変更する。 */
+	UFUNCTION(BlueprintCallable, Category = "Danmaku|Laser")
+	void ApplyBeamColor(const FLinearColor& InColor);
+
 protected:
 	virtual void BeginPlay() override;
 

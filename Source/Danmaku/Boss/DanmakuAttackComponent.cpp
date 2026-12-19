@@ -4,6 +4,7 @@
 #include "Boss/Attacks/DanmakuAttackCircle.h"
 #include "Boss/Attacks/DanmakuAttackDiagonal.h"
 #include "Boss/Attacks/DanmakuAttackFan.h"
+#include "Boss/Attacks/DanmakuAttackFinal.h"
 #include "Boss/Attacks/DanmakuAttackGrid.h"
 #include "Boss/Attacks/DanmakuAttackLargeRing.h"
 #include "Boss/Attacks/DanmakuAttackLaser.h"
@@ -64,6 +65,7 @@ UDanmakuAttackComponent::UDanmakuAttackComponent()
 	SpiralTemplate = CreateDefaultSubobject<UDanmakuAttackSpiral>(TEXT("SpiralTemplate"));
 	SpecialSpiralTemplate = CreateDefaultSubobject<UDanmakuAttackSpecialSpiral>(TEXT("SpecialSpiralTemplate"));
 	PentagramTemplate = CreateDefaultSubobject<UDanmakuAttackPentagram>(TEXT("PentagramTemplate"));
+	FinalAttackTemplate = CreateDefaultSubobject<UDanmakuAttackFinal>(TEXT("FinalAttackTemplate"));
 
 	MagicCircleClass = ADanmakuMagicCircle::StaticClass();
 }
@@ -394,6 +396,13 @@ void UDanmakuAttackComponent::EnsureDefaultPhases()
 	Phase4.EnterAtHPPercent = 0.25f;
 	Phase4.CycleDuration = 12.0f;
 	Phase4.RestTime = 2.0f;
+	// 移行直後に最終形態の大規模複合弾幕を1回行ってから通常弾幕へ
+	Phase4.bSpecialSequence = true;
+	Phase4.MaxSpecialAttackCount = 1;
+	Phase4.SpecialAttackDelay = 1.4f;
+	Phase4.SpecialSequenceEndDelay = 1.6f;
+	Phase4.MagicCircleClassOverride = ADanmakuPentagramCircle::StaticClass();
+	Phase4.SpecialAttackTemplates.Add(FinalAttackTemplate);
 	AddEntry(Phase4, GridWideTemplate, 0.0f);
 	AddEntry(Phase4, DiagonalTemplate, 2.0f);
 	AddEntry(Phase4, LargeRingTemplate, 4.0f);
@@ -527,7 +536,8 @@ void UDanmakuAttackComponent::TransitionToPhase(int32 NewPhaseIndex, bool bForce
 	const FDanmakuPhaseConfig& Phase = Phases[CurrentPhaseIndex];
 	const bool bAlreadyPlayed =
 		(CurrentPhaseIndex == 1 && bHasStartedSecondPhase) ||
-		(CurrentPhaseIndex == 2 && bHasStartedThirdPhase);
+		(CurrentPhaseIndex == 2 && bHasStartedThirdPhase) ||
+		(CurrentPhaseIndex == 3 && bHasStartedFinalPhase);
 	const bool bRunSpecial = Phase.bSpecialSequence && !bAlreadyPlayed;
 	if (bRunSpecial)
 	{
@@ -580,6 +590,12 @@ void UDanmakuAttackComponent::StartSpecialSequence()
 		bHasStartedThirdPhase = true;
 		bIsThirdPhaseSpecialActive = true;
 		bHasFinishedThirdPhaseSpecial = false;
+	}
+	else if (CurrentPhaseIndex == 3)
+	{
+		bHasStartedFinalPhase = true;
+		bIsFinalSpecialActive = true;
+		bHasFinishedFinalSpecial = false;
 	}
 
 	// ボスの足元に魔法陣を表示（段階ごとにクラスを上書き可能）
@@ -679,6 +695,11 @@ void UDanmakuAttackComponent::FinishSpecialAttack()
 			bIsThirdPhaseSpecialActive = false;
 			bHasFinishedThirdPhaseSpecial = true;
 		}
+		else if (CurrentPhaseIndex == 3)
+		{
+			bIsFinalSpecialActive = false;
+			bHasFinishedFinalSpecial = true;
+		}
 
 		if (ActiveMagicCircle)
 		{
@@ -703,6 +724,7 @@ void UDanmakuAttackComponent::StopSpecialSequence()
 {
 	bSpecialSequenceActive = false;
 	bIsThirdPhaseSpecialActive = false;
+	bIsFinalSpecialActive = false;
 
 	if (UWorld* World = GetWorld())
 	{

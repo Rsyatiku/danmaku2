@@ -59,8 +59,8 @@ void ADanmakuLaser::BeginPlay()
 		if (BeamMID)
 		{
 			BeamMesh->SetMaterial(0, BeamMID);
-			BeamMID->SetVectorParameterValue(TEXT("Color"), FLinearColor(1.0f, 0.0f, 0.0f, 1.0f));
-			BeamMID->SetVectorParameterValue(TEXT("BaseColor"), FLinearColor(1.0f, 0.0f, 0.0f, 1.0f));
+			BeamMID->SetVectorParameterValue(TEXT("Color"), BeamColor);
+			BeamMID->SetVectorParameterValue(TEXT("BaseColor"), BeamColor);
 		}
 	}
 
@@ -69,6 +69,16 @@ void ADanmakuLaser::BeginPlay()
 
 	UE_LOG(LogTemp, Log, TEXT("Laser charging: %.2fs, firing: %.2fs, length: %.0f, thickness: %.0f"),
 		ChargeTime, FireTime, Length, Thickness);
+}
+
+void ADanmakuLaser::ApplyBeamColor(const FLinearColor& InColor)
+{
+	BeamColor = InColor;
+	if (BeamMID)
+	{
+		BeamMID->SetVectorParameterValue(TEXT("Color"), BeamColor);
+		BeamMID->SetVectorParameterValue(TEXT("BaseColor"), BeamColor);
+	}
 }
 
 void ADanmakuLaser::UpdateBeamTransform(float InThickness)

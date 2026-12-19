@@ -186,6 +186,10 @@ public:
 	UPROPERTY(EditAnywhere, Instanced, BlueprintReadWrite, Category = "Danmaku|Templates")
 	TObjectPtr<UDanmakuAttackBase> PentagramTemplate;
 
+	/** 最終形態の特殊攻撃（大規模複合弾幕）。 */
+	UPROPERTY(EditAnywhere, Instanced, BlueprintReadWrite, Category = "Danmaku|Templates")
+	TObjectPtr<UDanmakuAttackBase> FinalAttackTemplate;
+
 	/** 特殊攻撃のチャージ演出に使う魔法陣クラス。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Phase")
 	TSubclassOf<ADanmakuMagicCircle> MagicCircleClass;
@@ -209,6 +213,16 @@ public:
 
 	UPROPERTY(BlueprintReadOnly, Category = "Danmaku|Phase")
 	bool bHasFinishedThirdPhaseSpecial = false;
+
+	// ==== 最終形態の管理状態 ====
+	UPROPERTY(BlueprintReadOnly, Category = "Danmaku|Phase")
+	bool bHasStartedFinalPhase = false;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Danmaku|Phase")
+	bool bIsFinalSpecialActive = false;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Danmaku|Phase")
+	bool bHasFinishedFinalSpecial = false;
 
 	// ==== API ====
 	UFUNCTION(BlueprintCallable, Category = "Danmaku|Attack")
