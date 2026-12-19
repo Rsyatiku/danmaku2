@@ -74,6 +74,18 @@ struct FDanmakuPhaseConfig
 	/** 1回目終了から2回目開始までの待機（秒）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Phase")
 	float SpecialAttackInterval = 0.8f;
+
+	/** 魔法陣クラスの上書き（未設定ならコンポーネント既定）。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Phase")
+	TSubclassOf<ADanmakuMagicCircle> MagicCircleClassOverride;
+
+	/** 特殊攻撃シーケンス終了から通常攻撃開始までの待ち（魔法陣フェード用・秒）。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Phase")
+	float SpecialSequenceEndDelay = 1.0f;
+
+	/** 魔法陣のフェードアウト時間（秒）。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Phase")
+	float MagicCircleFadeOutDuration = 0.8f;
 };
 
 /**
@@ -170,6 +182,10 @@ public:
 	UPROPERTY(EditAnywhere, Instanced, BlueprintReadWrite, Category = "Danmaku|Templates")
 	TObjectPtr<UDanmakuAttackBase> SpecialSpiralTemplate;
 
+	/** 第三形態の特殊攻撃（五芒星魔法陣）。 */
+	UPROPERTY(EditAnywhere, Instanced, BlueprintReadWrite, Category = "Danmaku|Templates")
+	TObjectPtr<UDanmakuAttackBase> PentagramTemplate;
+
 	/** 特殊攻撃のチャージ演出に使う魔法陣クラス。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Phase")
 	TSubclassOf<ADanmakuMagicCircle> MagicCircleClass;
@@ -180,6 +196,19 @@ public:
 
 	UPROPERTY(BlueprintReadOnly, Category = "Danmaku|Phase")
 	bool bSpecialSequenceActive = false;
+
+	// ==== 第三形態の管理状態 ====
+	UPROPERTY(BlueprintReadOnly, Category = "Danmaku|Phase")
+	bool bHasStartedSecondPhase = false;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Danmaku|Phase")
+	bool bHasStartedThirdPhase = false;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Danmaku|Phase")
+	bool bIsThirdPhaseSpecialActive = false;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Danmaku|Phase")
+	bool bHasFinishedThirdPhaseSpecial = false;
 
 	// ==== API ====
 	UFUNCTION(BlueprintCallable, Category = "Danmaku|Attack")
@@ -291,7 +320,4 @@ protected:
 
 	bool bPhaseSystemActive = false;
 	float DebugAccum = 0.0f;
-
-	/** 第二形態の特殊攻撃シーケンスを開始済みか（二重実行防止）。 */
-	bool bHasStartedSecondPhase = false;
 };
