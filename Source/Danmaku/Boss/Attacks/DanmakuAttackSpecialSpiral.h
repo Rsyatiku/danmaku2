@@ -38,6 +38,14 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Special|Spiral")
 	float AngleOffset = 0.0f;
 
+	/** true: 一定バーストごとに螺旋の回転方向を反転させる。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Special|Spiral")
+	bool bAlternateRotation = false;
+
+	/** 回転方向を反転するバースト間隔。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Special|Spiral")
+	int32 RotationFlipBursts = 25;
+
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Special|Spiral")
 	float BulletSpeed = 700.0f;
 
@@ -107,4 +115,7 @@ protected:
 
 	/** 螺旋の基準角度（度）。 */
 	float SpiralBaseAngle = 0.0f;
+
+	/** 回転方向反転に対応する現在角度。 */
+	float CurrentSpiralAngle = 0.0f;
 };

@@ -59,7 +59,10 @@ void UDanmakuAttackPentagram::SpawnBlades()
 
 		if (ADanmakuBladeBullet* Blade = Cast<ADanmakuBladeBullet>(Bullet))
 		{
-			Blade->InitBlade(Boss, BladeOrbitRadius, AngleDeg, BladeRotationSpeed,
+			// 強化時は刃ごとに回転方向を交互にして複雑な軌道を作る
+			const float DirectionSign =
+				(bAlternateOrbitDirection && (Index % 2 == 1)) ? -1.0f : 1.0f;
+			Blade->InitBlade(Boss, BladeOrbitRadius, AngleDeg, BladeRotationSpeed * DirectionSign,
 				BladeOrbitDuration, BladeLaunchSpeed, BladeMaxRange);
 		}
 	}

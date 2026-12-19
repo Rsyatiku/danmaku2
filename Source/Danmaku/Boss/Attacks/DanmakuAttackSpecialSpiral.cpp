@@ -18,6 +18,7 @@ UDanmakuAttackSpecialSpiral::UDanmakuAttackSpecialSpiral()
 void UDanmakuAttackSpecialSpiral::BeginAttack(ADanmakuBoss* InBoss)
 {
 	SpiralBaseAngle = AngleOffset;
+	CurrentSpiralAngle = AngleOffset;
 	Super::BeginAttack(InBoss);
 }
 
@@ -48,12 +49,20 @@ void UDanmakuAttackSpecialSpiral::FireSpiralBurst()
 	const float Step = 360.0f / static_cast<float>(Arms);
 	const FLinearColor Colors[3] = { ColorA, ColorB, ColorC };
 
+	// 回転方向を周期的に反転させる
+	float Direction = 1.0f;
+	if (bAlternateRotation && RotationFlipBursts > 0 && (BurstsFired / RotationFlipBursts) % 2 == 1)
+	{
+		Direction = -1.0f;
+	}
+	CurrentSpiralAngle += SpiralRotationStep * Direction;
+
 	for (int32 Arm = 0; Arm < Arms; ++Arm)
 	{
 		// 腕ごとに回転速度を少し変えて渦に変化を付ける
 		const float SpeedScale = 1.0f + ArmSpeedVariation * static_cast<float>(Arm % 3);
 		const float AngleDeg =
-			SpiralBaseAngle + Step * static_cast<float>(Arm) + SpiralRotationStep * static_cast<float>(BurstsFired) * SpeedScale;
+			SpiralBaseAngle + Step * static_cast<float>(Arm) + CurrentSpiralAngle * SpeedScale;
 		const float Rad = FMath::DegreesToRadians(AngleDeg);
 		const FVector Dir(FMath::Cos(Rad), FMath::Sin(Rad), 0.0f);
 

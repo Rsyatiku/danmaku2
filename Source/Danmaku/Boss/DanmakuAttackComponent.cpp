@@ -67,6 +67,53 @@ UDanmakuAttackComponent::UDanmakuAttackComponent()
 	PentagramTemplate = CreateDefaultSubobject<UDanmakuAttackPentagram>(TEXT("PentagramTemplate"));
 	FinalAttackTemplate = CreateDefaultSubobject<UDanmakuAttackFinal>(TEXT("FinalAttackTemplate"));
 
+	// 強化必殺技テンプレート（各形態の開幕攻撃終了後にループ）
+	EnhancedSpiralTemplate = CreateDefaultSubobject<UDanmakuAttackSpecialSpiral>(TEXT("EnhancedSpiralTemplate"));
+	if (UDanmakuAttackSpecialSpiral* EnhancedSpiral = Cast<UDanmakuAttackSpecialSpiral>(EnhancedSpiralTemplate))
+	{
+		EnhancedSpiral->SpiralArms = 8;
+		EnhancedSpiral->SpiralRotationStep = 9.0f;
+		EnhancedSpiral->ArmSpeedVariation = 0.15f;
+		EnhancedSpiral->bAlternateRotation = true;
+		EnhancedSpiral->RotationFlipBursts = 20;
+		EnhancedSpiral->Interval = 0.04f;
+		EnhancedSpiral->BurstCount = 100;
+		EnhancedSpiral->CurvedPerBurst = 10;
+		EnhancedSpiral->CurvedTurnRate = 70.0f;
+		EnhancedSpiral->CurvedTurnPeriod = 0.6f;
+	}
+
+	EnhancedPentagramTemplate = CreateDefaultSubobject<UDanmakuAttackPentagram>(TEXT("EnhancedPentagramTemplate"));
+	if (UDanmakuAttackPentagram* EnhancedPentagram = Cast<UDanmakuAttackPentagram>(EnhancedPentagramTemplate))
+	{
+		EnhancedPentagram->BladeBulletCount = 24;
+		EnhancedPentagram->BladeRotationSpeed = 140.0f;
+		EnhancedPentagram->bAlternateOrbitDirection = true;
+		EnhancedPentagram->BladeOrbitDuration = 1.8f;
+		EnhancedPentagram->BladeLaunchSpeed = 520.0f;
+		EnhancedPentagram->Interval = 0.045f;
+		EnhancedPentagram->BurstCount = 130;
+		EnhancedPentagram->ContinuousArmsStart = 5;
+		EnhancedPentagram->ContinuousArmsEnd = 10;
+		EnhancedPentagram->ContinuousSpeedStart = 500.0f;
+		EnhancedPentagram->ContinuousSpeedEnd = 800.0f;
+	}
+
+	EnhancedFinalTemplate = CreateDefaultSubobject<UDanmakuAttackFinal>(TEXT("EnhancedFinalTemplate"));
+	if (UDanmakuAttackFinal* EnhancedFinal = Cast<UDanmakuAttackFinal>(EnhancedFinalTemplate))
+	{
+		EnhancedFinal->Interval = 0.08f;
+		EnhancedFinal->LaserCount = 2;
+		EnhancedFinal->LaserSpreadAngle = 70.0f;
+		EnhancedFinal->LaserChargeTime = 1.4f;
+		EnhancedFinal->LaserDuration = 1.6f;
+		EnhancedFinal->StarVolleys = 14;
+		EnhancedFinal->NeedleVolleys = 14;
+		EnhancedFinal->ComboVolleys = 12;
+		EnhancedFinal->StarBulletCount = 16;
+		EnhancedFinal->NeedleBulletCount = 32;
+	}
+
 	MagicCircleClass = ADanmakuMagicCircle::StaticClass();
 }
 
@@ -327,7 +374,7 @@ void UDanmakuAttackComponent::EnsureDefaultPhases()
 	LaserTemplate = Resolve(LaserTemplate);
 	SpiralTemplate = Resolve(SpiralTemplate);
 
-	auto AddEntry = [](FDanmakuPhaseConfig& Phase, UDanmakuAttackBase* InTemplate, float Time)
+	auto AddEntryTo = [](TArray<FDanmakuScheduleEntry>& Entries, UDanmakuAttackBase* InTemplate, float Time)
 	{
 		if (!InTemplate)
 		{
@@ -336,7 +383,15 @@ void UDanmakuAttackComponent::EnsureDefaultPhases()
 		FDanmakuScheduleEntry Entry;
 		Entry.AttackTemplate = InTemplate;
 		Entry.StartTime = Time;
-		Phase.Schedule.Add(Entry);
+		Entries.Add(Entry);
+	};
+	auto AddEntry = [&AddEntryTo](FDanmakuPhaseConfig& Phase, UDanmakuAttackBase* InTemplate, float Time)
+	{
+		AddEntryTo(Phase.Schedule, InTemplate, Time);
+	};
+	auto AddEnhanced = [&AddEntryTo](FDanmakuPhaseConfig& Phase, UDanmakuAttackBase* InTemplate, float Time)
+	{
+		AddEntryTo(Phase.EnhancedSchedule, InTemplate, Time);
 	};
 
 	// ---- 第1段階: HP 10000〜7001 ----
@@ -368,6 +423,11 @@ void UDanmakuAttackComponent::EnsureDefaultPhases()
 	AddEntry(Phase2, GridWideTemplate, 6.0f);
 	AddEntry(Phase2, DiagonalTemplate, 9.0f);
 	AddEntry(Phase2, CircleTemplate, 9.0f);
+	// 開幕攻撃後は強化螺旋のみ（通常攻撃なし）
+	Phase2.EnhancedCycleDuration = 8.0f;
+	Phase2.EnhancedRestTime = 0.5f;
+	AddEnhanced(Phase2, EnhancedSpiralTemplate, 0.0f);
+	AddEnhanced(Phase2, EnhancedSpiralTemplate, 2.5f);
 	Phases.Add(Phase2);
 
 	// ---- 第3段階: HP 5000〜2501 ----
@@ -388,6 +448,12 @@ void UDanmakuAttackComponent::EnsureDefaultPhases()
 	AddEntry(Phase3, LaserTemplate, 6.0f);
 	AddEntry(Phase3, FanTemplate, 9.0f);
 	AddEntry(Phase3, LargeRingTemplate, 9.0f);
+	// 開幕攻撃後は強化五芒星のみ（通常攻撃なし）
+	Phase3.MagicCircleRotationScale = 1.5f;
+	Phase3.EnhancedCycleDuration = 7.5f;
+	Phase3.EnhancedRestTime = 0.5f;
+	AddEnhanced(Phase3, EnhancedPentagramTemplate, 0.0f);
+	AddEnhanced(Phase3, EnhancedPentagramTemplate, 3.0f);
 	Phases.Add(Phase3);
 
 	// ---- 第4段階: HP 2500〜0 ----
@@ -415,6 +481,12 @@ void UDanmakuAttackComponent::EnsureDefaultPhases()
 	AddEntry(Phase4, CircleTemplate, 10.0f);
 	AddEntry(Phase4, LargeRingTemplate, 10.0f);
 	AddEntry(Phase4, LaserTemplate, 10.0f);
+	// 開幕攻撃後は強化複合必殺技のみ（通常攻撃なし）
+	Phase4.MagicCircleRotationScale = 1.5f;
+	Phase4.EnhancedCycleDuration = 9.0f;
+	Phase4.EnhancedRestTime = 0.5f;
+	AddEnhanced(Phase4, EnhancedFinalTemplate, 0.0f);
+	AddEnhanced(Phase4, EnhancedFinalTemplate, 4.5f);
 	Phases.Add(Phase4);
 }
 
@@ -513,6 +585,8 @@ void UDanmakuAttackComponent::TransitionToPhase(int32 NewPhaseIndex, bool bForce
 	}
 
 	CurrentPhaseIndex = NewPhaseIndex;
+	bRunningEnhancedLoop = false;
+	CurrentAttackMode = EDanmakuAttackMode::NormalAttack;
 	ClearPhaseTimers();
 	StopAllManagedAttacks();
 
@@ -578,6 +652,7 @@ void UDanmakuAttackComponent::StartSpecialSequence()
 	}
 
 	bSpecialSequenceActive = true;
+	CurrentAttackMode = EDanmakuAttackMode::OpeningSpecialAttack;
 	SpecialAttackCount = 0;
 
 	// 形態ごとの管理フラグ（第二形態と第三形態を混同しない）
@@ -614,6 +689,15 @@ void UDanmakuAttackComponent::StartSpecialSequence()
 		if (ActiveMagicCircle)
 		{
 			ActiveMagicCircle->SetFollowTarget(Boss);
+
+			// 段階ごとの回転速度倍率
+			const float RotationScale = Phases[CurrentPhaseIndex].MagicCircleRotationScale;
+			if (!FMath::IsNearlyEqual(RotationScale, 1.0f))
+			{
+				ActiveMagicCircle->RotationSpeed *= RotationScale;
+				ActiveMagicCircle->PentagramRotationSpeed *= RotationScale;
+				ActiveMagicCircle->EnergyRingRotationSpeed *= RotationScale;
+			}
 		}
 	}
 
@@ -689,7 +773,7 @@ void UDanmakuAttackComponent::FinishSpecialAttack()
 	}
 	else
 	{
-		// 規定回数を完了 → 管理状態を終了し、魔法陣をフェードアウトして通常攻撃へ
+		// 規定回数を完了 → 管理状態を終了し、魔法陣をフェードアウトして次段階へ
 		if (CurrentPhaseIndex == 2)
 		{
 			bIsThirdPhaseSpecialActive = false;
@@ -700,6 +784,12 @@ void UDanmakuAttackComponent::FinishSpecialAttack()
 			bIsFinalSpecialActive = false;
 			bHasFinishedFinalSpecial = true;
 		}
+
+		// 開幕攻撃終了後: 強化必殺技ループがあればそちらへ移行する
+		bRunningEnhancedLoop = Phase.bUseEnhancedLoop && Phase.EnhancedSchedule.Num() > 0;
+		CurrentAttackMode = bRunningEnhancedLoop
+			? EDanmakuAttackMode::EnhancedSpecialAttack
+			: EDanmakuAttackMode::NormalAttack;
 
 		if (ActiveMagicCircle)
 		{
@@ -777,7 +867,11 @@ void UDanmakuAttackComponent::StartCurrentPhaseSchedule()
 
 	const FDanmakuPhaseConfig& Phase = Phases[CurrentPhaseIndex];
 
-	for (const FDanmakuScheduleEntry& Entry : Phase.Schedule)
+	// 強化必殺技ループ中は強化スケジュールのみを実行する
+	const bool bEnhanced = bRunningEnhancedLoop && Phase.EnhancedSchedule.Num() > 0;
+	const TArray<FDanmakuScheduleEntry>& Entries = bEnhanced ? Phase.EnhancedSchedule : Phase.Schedule;
+
+	for (const FDanmakuScheduleEntry& Entry : Entries)
 	{
 		UDanmakuAttackBase* Template = Entry.AttackTemplate.Get();
 		if (!Template)
@@ -807,10 +901,13 @@ void UDanmakuAttackComponent::StartCurrentPhaseSchedule()
 		}
 	}
 
-	UE_LOG(LogTemp, Log, TEXT("Phase schedule started: %s (%d entries)"), *Phase.PhaseName, Phase.Schedule.Num());
+	UE_LOG(LogTemp, Log, TEXT("Phase schedule started: %s%s (%d entries)"),
+		*Phase.PhaseName, bEnhanced ? TEXT(" [enhanced]") : TEXT(""), Entries.Num());
 
+	const float Cycle = bEnhanced ? Phase.EnhancedCycleDuration : Phase.CycleDuration;
+	const float Rest = bEnhanced ? Phase.EnhancedRestTime : Phase.RestTime;
 	World->GetTimerManager().SetTimer(CycleTimer, this, &UDanmakuAttackComponent::RepeatPhaseSchedule,
-		FMath::Max(1.0f, Phase.CycleDuration + Phase.RestTime), false);
+		FMath::Max(1.0f, Cycle + Rest), false);
 }
 
 void UDanmakuAttackComponent::RepeatPhaseSchedule()

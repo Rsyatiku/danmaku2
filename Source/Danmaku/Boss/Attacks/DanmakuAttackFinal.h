@@ -52,6 +52,14 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Final|Laser")
 	float LaserAngle = 270.0f;
 
+	/** 同時に発射する極太レーザーの本数。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Final|Laser")
+	int32 LaserCount = 1;
+
+	/** 複数レーザーの角度間隔（度）。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Final|Laser")
+	float LaserSpreadAngle = 60.0f;
+
 	// ==== 星型弾幕 ====
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Final|Star")
 	int32 StarVolleys = 20;

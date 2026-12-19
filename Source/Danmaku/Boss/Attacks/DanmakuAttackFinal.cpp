@@ -53,12 +53,23 @@ void UDanmakuAttackFinal::SpawnAttackLaser(float InWidth, float InChargeTime, fl
 	}
 	Direction.Z = 0.0f;
 
-	// 発射方向は生成時に固定される
-	ADanmakuLaser* Laser = Boss->SpawnLaser(Direction, InChargeTime, InFireTime,
-		LaserLength, InWidth, LaserDamage, LaserDamageInterval);
-	if (Laser)
+	// 発射方向は生成時に固定される。複数本の場合は角度をずらして発射。
+	const int32 Count = FMath::Max(1, LaserCount);
+	const float BaseAngle = FMath::RadiansToDegrees(FMath::Atan2(Direction.Y, Direction.X));
+	const float Step = (Count > 1) ? LaserSpreadAngle / static_cast<float>(Count - 1) : 0.0f;
+
+	for (int32 Index = 0; Index < Count; ++Index)
 	{
-		Laser->ApplyBeamColor(LaserColor);
+		const float AngleDeg = BaseAngle + (static_cast<float>(Index) - (Count - 1) * 0.5f) * Step;
+		const float Rad = FMath::DegreesToRadians(AngleDeg);
+		const FVector LaserDir(FMath::Cos(Rad), FMath::Sin(Rad), 0.0f);
+
+		ADanmakuLaser* Laser = Boss->SpawnLaser(LaserDir, InChargeTime, InFireTime,
+			LaserLength, InWidth, LaserDamage, LaserDamageInterval);
+		if (Laser)
+		{
+			Laser->ApplyBeamColor(LaserColor);
+		}
 	}
 }
 

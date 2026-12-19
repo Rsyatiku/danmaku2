@@ -36,6 +36,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Pentagram|Blade")
 	float BladeRotationSpeed = 90.0f;
 
+	/** true: 刃ごとに回転方向を交互に反転させる。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Pentagram|Blade")
+	bool bAlternateOrbitDirection = false;
+
 	/** 回転してから発射されるまでの時間（秒）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Pentagram|Blade")
 	float BladeOrbitDuration = 2.5f;

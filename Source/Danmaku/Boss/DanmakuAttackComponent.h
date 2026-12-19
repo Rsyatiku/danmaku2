@@ -8,6 +8,15 @@ class ADanmakuBoss;
 class ADanmakuMagicCircle;
 class UDanmakuAttackBase;
 
+/** 形態ごとの攻撃モード。 */
+UENUM(BlueprintType)
+enum class EDanmakuAttackMode : uint8
+{
+	NormalAttack,
+	OpeningSpecialAttack,
+	EnhancedSpecialAttack
+};
+
 /** 弾幕スケジュールの1項目。 */
 USTRUCT(BlueprintType)
 struct FDanmakuScheduleEntry
@@ -86,6 +95,25 @@ struct FDanmakuPhaseConfig
 	/** 魔法陣のフェードアウト時間（秒）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Phase")
 	float MagicCircleFadeOutDuration = 0.8f;
+
+	// ==== 強化必殺技ループ（開幕攻撃終了後に使用） ====
+	/** 開幕攻撃終了後、通常攻撃の代わりに強化必殺技を繰り返す。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Enhanced")
+	bool bUseEnhancedLoop = true;
+
+	/** 強化必殺技のスケジュール（通常攻撃は含めない）。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Enhanced")
+	TArray<FDanmakuScheduleEntry> EnhancedSchedule;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Enhanced")
+	float EnhancedCycleDuration = 6.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Enhanced")
+	float EnhancedRestTime = 0.5f;
+
+	/** 魔法陣の回転速度倍率（開幕演出用）。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Enhanced")
+	float MagicCircleRotationScale = 1.0f;
 };
 
 /**
@@ -190,6 +218,19 @@ public:
 	UPROPERTY(EditAnywhere, Instanced, BlueprintReadWrite, Category = "Danmaku|Templates")
 	TObjectPtr<UDanmakuAttackBase> FinalAttackTemplate;
 
+	// ==== 強化必殺技テンプレート ====
+	/** 第二形態の強化螺旋（回転方向反転・高密度）。 */
+	UPROPERTY(EditAnywhere, Instanced, BlueprintReadWrite, Category = "Danmaku|Templates")
+	TObjectPtr<UDanmakuAttackBase> EnhancedSpiralTemplate;
+
+	/** 第三形態の強化五芒星（刃数増加・回転方向交互）。 */
+	UPROPERTY(EditAnywhere, Instanced, BlueprintReadWrite, Category = "Danmaku|Templates")
+	TObjectPtr<UDanmakuAttackBase> EnhancedPentagramTemplate;
+
+	/** 最終形態の強化複合（複数レーザー・短間隔）。 */
+	UPROPERTY(EditAnywhere, Instanced, BlueprintReadWrite, Category = "Danmaku|Templates")
+	TObjectPtr<UDanmakuAttackBase> EnhancedFinalTemplate;
+
 	/** 特殊攻撃のチャージ演出に使う魔法陣クラス。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|Phase")
 	TSubclassOf<ADanmakuMagicCircle> MagicCircleClass;
@@ -223,6 +264,10 @@ public:
 
 	UPROPERTY(BlueprintReadOnly, Category = "Danmaku|Phase")
 	bool bHasFinishedFinalSpecial = false;
+
+	/** 現在の攻撃モード（通常 / 開幕必殺 / 強化必殺）。 */
+	UPROPERTY(BlueprintReadOnly, Category = "Danmaku|Phase")
+	EDanmakuAttackMode CurrentAttackMode = EDanmakuAttackMode::NormalAttack;
 
 	// ==== API ====
 	UFUNCTION(BlueprintCallable, Category = "Danmaku|Attack")
@@ -334,4 +379,7 @@ protected:
 
 	bool bPhaseSystemActive = false;
 	float DebugAccum = 0.0f;
+
+	/** 現在の周回が強化必殺技ループか。 */
+	bool bRunningEnhancedLoop = false;
 };
