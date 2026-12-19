@@ -12,7 +12,8 @@ public class Danmaku : ModuleRules
 			"CoreUObject",
 			"Engine",
 			"InputCore",
-			"EnhancedInput"
+			"EnhancedInput",
+			"Niagara"
 		});
 
 		PublicIncludePaths.AddRange(new string[]

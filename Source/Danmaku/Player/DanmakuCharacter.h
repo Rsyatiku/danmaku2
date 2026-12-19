@@ -10,6 +10,7 @@ class ADanmakuHomingBullet;
 class ADanmakuPlayerLaser;
 class UCameraComponent;
 class UDanmakuRogueliteComponent;
+class UDanmakuVFXComponent;
 class UInputAction;
 class UMaterialInstanceDynamic;
 class UInputMappingContext;
@@ -254,6 +255,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Danmaku|Roguelite")
 	UDanmakuRogueliteComponent* GetRogueliteComponent() const { return RogueliteComponent; }
 
+	/** Niagara 演出の統合コンポーネント。 */
+	UFUNCTION(BlueprintPure, Category = "Danmaku|VFX")
+	UDanmakuVFXComponent* GetVFXComponent() const { return VFXComponent; }
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
@@ -289,6 +294,10 @@ protected:
 	/** ローグライト強化のリセット管理。 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Danmaku|Roguelite")
 	TObjectPtr<UDanmakuRogueliteComponent> RogueliteComponent;
+
+	/** Niagara 演出の統合コンポーネント。 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Danmaku|VFX")
+	TObjectPtr<UDanmakuVFXComponent> VFXComponent;
 
 	// ==== Input（BP側でアセットを割り当て） ====
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Danmaku|Input")

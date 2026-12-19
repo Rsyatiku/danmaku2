@@ -840,6 +840,12 @@ void UDanmakuAttackComponent::NotifyPhaseChanged()
 	const FString PhaseName = GetCurrentPhaseName();
 	UE_LOG(LogTemp, Warning, TEXT("Boss phase changed: %s"), *PhaseName);
 
+	// ボス本体の形態変化演出（オーラ色・変化エフェクト）
+	if (ADanmakuBoss* Boss = GetBoss())
+	{
+		Boss->NotifyPhaseVisual(CurrentPhaseIndex);
+	}
+
 	if (GEngine)
 	{
 		GEngine->AddOnScreenDebugMessage(-1, 2.5f, FColor::Orange,

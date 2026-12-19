@@ -6,8 +6,10 @@
 #include "GameFramework/ProjectileMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "NiagaraSystem.h"
 #include "Player/DanmakuCharacter.h"
 #include "UObject/ConstructorHelpers.h"
+#include "VFX/DanmakuVFXComponent.h"
 
 ADanmakuBullet::ADanmakuBullet()
 {
@@ -144,6 +146,19 @@ void ADanmakuBullet::Tick(float DeltaSeconds)
 	}
 }
 
+void ADanmakuBullet::Destroyed()
+{
+	Super::Destroyed();
+
+	// 命中以外（射程切れ・ボム消去など）の消滅演出
+	if (!bHitPlayer && DestroyEffect && GetWorld())
+	{
+		FDanmakuVFXStyle Style;
+		Style.Color = BulletColor;
+		UDanmakuVFXComponent::SpawnOneShotAt(this, DestroyEffect, GetActorLocation(), FRotator::ZeroRotator, Style);
+	}
+}
+
 void ADanmakuBullet::OnSphereOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor, UPrimitiveComponent* OtherComp,
 	int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult)
 {
@@ -154,6 +169,14 @@ void ADanmakuBullet::OnSphereOverlap(UPrimitiveComponent* OverlappedComponent, A
 
 	if (ADanmakuCharacter* Player = Cast<ADanmakuCharacter>(OtherActor))
 	{
+		// 命中演出（消滅演出と区別する）
+		bHitPlayer = true;
+		if (HitEffect)
+		{
+			FDanmakuVFXStyle Style;
+			Style.Color = BulletColor;
+			UDanmakuVFXComponent::SpawnOneShotAt(this, HitEffect, GetActorLocation(), FRotator::ZeroRotator, Style);
+		}
 		UGameplayStatics::ApplyDamage(Player, Damage, nullptr, this, UDamageType::StaticClass());
 		Destroy();
 	}

@@ -11,6 +11,7 @@
 #include "Player/DanmakuCharacter.h"
 #include "Projectile/DanmakuLargeBullet.h"
 #include "UObject/ConstructorHelpers.h"
+#include "VFX/DanmakuVFXComponent.h"
 
 ADanmakuBoss::ADanmakuBoss()
 {
@@ -30,6 +31,23 @@ ADanmakuBoss::ADanmakuBoss()
 	}
 
 	AttackComponent = CreateDefaultSubobject<UDanmakuAttackComponent>(TEXT("AttackComponent"));
+
+	// Niagara 演出統合（アセット未設定なら何もしない）
+	VFXComponent = CreateDefaultSubobject<UDanmakuVFXComponent>(TEXT("VFXComponent"));
+	if (VFXComponent)
+	{
+		VFXComponent->Effects.Add(TEXT("Aura"), FDanmakuVFXEntry());
+		VFXComponent->Effects.Add(TEXT("Transform"), FDanmakuVFXEntry());
+		VFXComponent->Effects.Add(TEXT("Charge"), FDanmakuVFXEntry());
+	}
+
+	// 形態ごとのオーラ色: 青白 → 紫青 → 赤白 → 赤紫白
+	PhaseAuraColors = {
+		FLinearColor(0.3f, 0.7f, 2.5f, 1.0f),
+		FLinearColor(1.2f, 0.3f, 2.5f, 1.0f),
+		FLinearColor(2.8f, 0.25f, 0.2f, 1.0f),
+		FLinearColor(2.8f, 0.15f, 1.6f, 1.0f)
+	};
 
 	// プレイヤー弾/レーザー用の当たり判定。
 	// オブジェクトタイプを Pawn にして、既存の弾（Pawn に Overlap）と衝突させる。
@@ -69,6 +87,29 @@ void ADanmakuBoss::BeginPlay()
 	}
 
 	UE_LOG(LogTemp, Log, TEXT("DanmakuBoss BeginPlay at %s (HP %.0f)"), *GetActorLocation().ToString(), CurrentHP);
+
+	// 第1形態のオーラ演出
+	if (VFXComponent)
+	{
+		VFXComponent->PlayEffectWithColor(TEXT("Aura"), PhaseAuraColors.IsValidIndex(0) ? PhaseAuraColors[0] : FLinearColor::White);
+	}
+}
+
+void ADanmakuBoss::NotifyPhaseVisual(int32 PhaseIndex)
+{
+	if (!VFXComponent)
+	{
+		return;
+	}
+
+	const FLinearColor Color = PhaseAuraColors.IsValidIndex(PhaseIndex)
+		? PhaseAuraColors[PhaseIndex]
+		: FLinearColor::White;
+
+	// 変化エフェクトを出し、オーラを新形態の色で張り直す
+	VFXComponent->PlayEffectWithColor(TEXT("Transform"), Color);
+	VFXComponent->StopEffect(TEXT("Aura"));
+	VFXComponent->PlayEffectWithColor(TEXT("Aura"), Color);
 }
 
 float ADanmakuBoss::TakeDamage(float DamageAmount, FDamageEvent const& DamageEvent, AController* EventInstigator, AActor* DamageCauser)

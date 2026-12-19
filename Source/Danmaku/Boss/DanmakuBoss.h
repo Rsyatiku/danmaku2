@@ -8,6 +8,7 @@
 
 class ADanmakuCharacter;
 class UDanmakuAttackComponent;
+class UDanmakuVFXComponent;
 class USceneComponent;
 class USphereComponent;
 class UStaticMeshComponent;
@@ -73,6 +74,18 @@ public:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Danmaku|Boss")
 	TObjectPtr<UDanmakuAttackComponent> AttackComponent;
+
+	/** Niagara 演出の統合コンポーネント。 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Danmaku|VFX")
+	TObjectPtr<UDanmakuVFXComponent> VFXComponent;
+
+	/** 形態ごとのオーラ色（第1〜第4形態）。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|VFX")
+	TArray<FLinearColor> PhaseAuraColors;
+
+	/** 形態変化の演出（オーラ色変更・変化エフェクト）。 */
+	UFUNCTION(BlueprintCallable, Category = "Danmaku|VFX")
+	void NotifyPhaseVisual(int32 PhaseIndex);
 
 	UFUNCTION(BlueprintCallable, Category = "Danmaku|Boss")
 	ADanmakuCharacter* GetPlayerCharacter() const;

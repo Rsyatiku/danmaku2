@@ -5,6 +5,7 @@
 #include "DanmakuBullet.generated.h"
 
 class UMaterialInstanceDynamic;
+class UNiagaraSystem;
 class UProjectileMovementComponent;
 class USphereComponent;
 class UStaticMeshComponent;
@@ -56,9 +57,23 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Danmaku|Bullet")
 	FVector MoveDirection = FVector::ForwardVector;
 
+	// ==== VFX（Niagara。未設定なら何も起きない） ====
+	/** プレイヤー命中時のエフェクト。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|VFX")
+	TObjectPtr<UNiagaraSystem> HitEffect;
+
+	/** 射程切れ・ボム消去など、命中以外の消滅時エフェクト。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Danmaku|VFX")
+	TObjectPtr<UNiagaraSystem> DestroyEffect;
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
+	virtual void Destroyed() override;
+
+	/** 命中で消えたか（消滅演出の区別用）。 */
+	UPROPERTY()
+	bool bHitPlayer = false;
 
 	UFUNCTION()
 	void OnSphereOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor, UPrimitiveComponent* OtherComp,

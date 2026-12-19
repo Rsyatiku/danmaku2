@@ -23,6 +23,7 @@
 #include "Projectile/DanmakuHomingBullet.h"
 #include "TimerManager.h"
 #include "UObject/ConstructorHelpers.h"
+#include "VFX/DanmakuVFXComponent.h"
 #include "World/DanmakuAfterimage.h"
 
 ADanmakuCharacter::ADanmakuCharacter()
@@ -90,6 +91,18 @@ ADanmakuCharacter::ADanmakuCharacter()
 
 	// ローグライト強化のリセット管理
 	RogueliteComponent = CreateDefaultSubobject<UDanmakuRogueliteComponent>(TEXT("RogueliteComponent"));
+
+	// Niagara 演出統合（アセットは BP の Details で割り当てる。未設定なら何もしない）
+	VFXComponent = CreateDefaultSubobject<UDanmakuVFXComponent>(TEXT("VFXComponent"));
+	if (VFXComponent)
+	{
+		VFXComponent->bAutoMoveEffect = true;
+		VFXComponent->Effects.Add(TEXT("Move"), FDanmakuVFXEntry());
+		VFXComponent->Effects.Add(TEXT("Dash"), FDanmakuVFXEntry());
+		VFXComponent->Effects.Add(TEXT("TimeSlow"), FDanmakuVFXEntry());
+		VFXComponent->Effects.Add(TEXT("Damage"), FDanmakuVFXEntry());
+		VFXComponent->Effects.Add(TEXT("Bomb"), FDanmakuVFXEntry());
+	}
 }
 
 void ADanmakuCharacter::BeginPlay()
@@ -327,12 +340,22 @@ void ADanmakuCharacter::StartDash(const FInputActionValue& Value)
 {
 	bIsDash = true;
 	UpdateMoveSpeed();
+
+	if (VFXComponent)
+	{
+		VFXComponent->PlayEffectWithColor(TEXT("Dash"), FLinearColor(0.4f, 0.8f, 1.0f, 1.0f));
+	}
 }
 
 void ADanmakuCharacter::StopDash(const FInputActionValue& Value)
 {
 	bIsDash = false;
 	UpdateMoveSpeed();
+
+	if (VFXComponent)
+	{
+		VFXComponent->StopEffect(TEXT("Dash"));
+	}
 }
 
 void ADanmakuCharacter::DoJumpStart(const FInputActionValue& Value)
@@ -365,6 +388,11 @@ float ADanmakuCharacter::TakeDamage(float DamageAmount, FDamageEvent const& Dama
 
 	const float AppliedDamage = Super::TakeDamage(DamageAmount, DamageEvent, EventInstigator, DamageCauser);
 	CurrentHP = FMath::Clamp(CurrentHP - AppliedDamage, 0.0f, MaxHP);
+
+	if (VFXComponent && AppliedDamage > 0.0f)
+	{
+		VFXComponent->PlayEffectWithColor(TEXT("Damage"), FLinearColor(1.0f, 0.3f, 0.2f, 1.0f));
+	}
 
 	bInvincible = true;
 	UpdatePlayerVisualColor();
@@ -510,6 +538,11 @@ void ADanmakuCharacter::ActivateSandevistan()
 	SetActorTickEnabled(true);
 	UpdatePlayerVisualColor();
 
+	if (VFXComponent)
+	{
+		VFXComponent->PlayEffectWithColor(TEXT("TimeSlow"), FLinearColor(1.0f, 0.9f, 0.1f, 1.0f));
+	}
+
 	UE_LOG(LogTemp, Log, TEXT("Sandevistan activated (time %.2f, duration %.1fs)"), Slow, SandevistanDuration);
 }
 
@@ -551,6 +584,11 @@ void ADanmakuCharacter::EndSandevistan()
 
 	SetActorTickEnabled(false);
 	UpdatePlayerVisualColor();
+
+	if (VFXComponent)
+	{
+		VFXComponent->StopEffect(TEXT("TimeSlow"));
+	}
 
 	UE_LOG(LogTemp, Log, TEXT("Sandevistan ended"));
 }
@@ -780,6 +818,12 @@ void ADanmakuCharacter::ActivateBomb()
 	bBombActive = true;
 	bInvincible = true;
 	UpdatePlayerVisualColor();
+
+	if (VFXComponent)
+	{
+		VFXComponent->PlayEffectWithColor(TEXT("Bomb"), FLinearColor(0.2f, 0.7f, 1.0f, 1.0f));
+	}
+
 	BombReadyTime = World->GetTimeSeconds() + BombCooldown;
 	World->GetTimerManager().SetTimer(BombTimer, this, &ADanmakuCharacter::EndBomb, BombChargeTime + BombLaserDuration, false);
 
@@ -799,6 +843,11 @@ void ADanmakuCharacter::EndBomb()
 	bBombActive = false;
 	bInvincible = false;
 	UpdatePlayerVisualColor();
+
+	if (VFXComponent)
+	{
+		VFXComponent->StopEffect(TEXT("Bomb"));
+	}
 
 	UE_LOG(LogTemp, Log, TEXT("Bomb finished; invincibility cleared"));
 }
